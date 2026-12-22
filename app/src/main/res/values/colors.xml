@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_primary">#0F0F0F</color>
+    <color name="bg_sidebar">#181818</color>
+    <color name="bg_card">#1F1F1F</color>
+    <color name="bg_card_focused">#2E2E2E</color>
+    <color name="accent_red">#FF0033</color>
+    <color name="accent_focus">#FFFFFF</color>
+    <color name="text_primary">#F1F1F1</color>
+    <color name="text_secondary">#AAAAAA</color>
+    <color name="chip_normal">#272727</color>
+    <color name="chip_selected">#F1F1F1</color>
+    <color name="overlay_dark">#B3000000</color>
+</resources>
