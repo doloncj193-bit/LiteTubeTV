@@ -1,6 +1,6 @@
 {
-  "versionCode": 2,
-  "versionName": "1.0.1",
-  "apkUrl": "https://github.com/doloncj193-bit/LiteTubeTV/releases/download/v1.0.1/LiteTubeTV-v1.0.1.apk",
-  "notes": "Fixed TV connection error by adding IPv4-first DNS and direct YouTube Innertube API support (no third-party server dependency)."
+  "versionCode": 3,
+  "versionName": "1.0.2",
+  "apkUrl": "https://github.com/doloncj193-bit/LiteTubeTV/releases/download/v1.0.2/LiteTubeTV-v1.0.2.apk",
+  "notes": "Added automatic CDN mirror fallback for zero-config Live Update, IPv4-first DNS, and direct YouTube API."
 }

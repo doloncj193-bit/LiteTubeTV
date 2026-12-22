@@ -29,6 +29,7 @@ public class UpdateManager {
     public static void checkForUpdate(Activity activity) {
         PrefsManager prefs = new PrefsManager(activity);
         String manifestUrl = prefs.getUpdateManifestUrl();
+        String mirrorUrl = "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/version.json";
         Handler mainHandler = new Handler(Looper.getMainLooper());
 
         ProgressDialog checking = new ProgressDialog(activity);
@@ -38,7 +39,16 @@ public class UpdateManager {
 
         new Thread(() -> {
             try {
-                String jsonStr = NetworkClient.getString(manifestUrl);
+                String jsonStr;
+                try {
+                    jsonStr = NetworkClient.getString(manifestUrl);
+                } catch (Exception firstErr) {
+                    if (!manifestUrl.equals(mirrorUrl)) {
+                        jsonStr = NetworkClient.getString(mirrorUrl);
+                    } else {
+                        throw firstErr;
+                    }
+                }
                 JSONObject json = new JSONObject(jsonStr);
                 int remoteCode = json.optInt("versionCode", 1);
                 String remoteName = json.optString("versionName", "1.0.0");
