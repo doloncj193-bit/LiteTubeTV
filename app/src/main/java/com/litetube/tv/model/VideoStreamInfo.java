@@ -29,6 +29,7 @@ public class VideoStreamInfo {
     public String videoId;
     public String title;
     public String author;
+    public String userAgent;
     public String hlsUrl;
     public String bestAudioUrl;
     public final List<StreamCandidate> adaptiveVideos = new ArrayList<>();

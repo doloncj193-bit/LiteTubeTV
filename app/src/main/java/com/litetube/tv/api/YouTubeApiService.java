@@ -28,10 +28,12 @@ public class YouTubeApiService {
     private static final String YT_PLAYER_URL = "https://www.youtube.com/youtubei/v1/player";
     private static final String YT_NEXT_URL = "https://www.youtube.com/youtubei/v1/next";
 
-    private static final String ANDROID_VR_UA =
-            "com.google.android.apps.youtube.vr.oculus/1.56.21 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip";
+    private static final String ANDROID_UA =
+            "com.google.android.youtube/20.10.38 (Linux; U; Android 15) gzip";
     private static final String IOS_UA =
-            "com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X;)";
+            "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)";
+    private static final String ANDROID_VR_UA =
+            "com.google.android.apps.youtube.vr.oculus/1.61.48 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip";
 
     private static final List<String> FALLBACK_INVIDIOUS = Arrays.asList(
             "https://inv.nadeko.net",
@@ -124,10 +126,11 @@ public class YouTubeApiService {
     public VideoStreamInfo fetchVideoStreams(String videoId) throws Exception {
         Exception lastErr = null;
 
-        // 1. Try direct YouTube Innertube ANDROID_VR client (returns direct URLs + 60fps/1080p)
+        // 1. Primary: Direct YouTube Innertube ANDROID 20.10.38
         try {
-            VideoStreamInfo info = fetchPlayerViaInnertube(videoId, "ANDROID_VR", "1.56.21", ANDROID_VR_UA);
+            VideoStreamInfo info = fetchPlayerViaInnertube(videoId, "ANDROID", "20.10.38", ANDROID_UA);
             if (hasPlayableStreams(info)) {
+                info.userAgent = ANDROID_UA;
                 attachRelatedVideos(videoId, info);
                 return info;
             }
@@ -135,10 +138,23 @@ public class YouTubeApiService {
             lastErr = e;
         }
 
-        // 2. Fallback: Direct YouTube Innertube IOS client (also provides HLS)
+        // 2. Fallback: Direct YouTube Innertube IOS 20.10.4
         try {
-            VideoStreamInfo info = fetchPlayerViaInnertube(videoId, "IOS", "19.29.1", IOS_UA);
+            VideoStreamInfo info = fetchPlayerViaInnertube(videoId, "IOS", "20.10.4", IOS_UA);
             if (hasPlayableStreams(info)) {
+                info.userAgent = IOS_UA;
+                attachRelatedVideos(videoId, info);
+                return info;
+            }
+        } catch (Exception e) {
+            lastErr = e;
+        }
+
+        // 3. Fallback: Direct YouTube Innertube ANDROID_VR 1.61.48
+        try {
+            VideoStreamInfo info = fetchPlayerViaInnertube(videoId, "ANDROID_VR", "1.61.48", ANDROID_VR_UA);
+            if (hasPlayableStreams(info)) {
+                info.userAgent = ANDROID_VR_UA;
                 attachRelatedVideos(videoId, info);
                 return info;
             }
@@ -185,6 +201,13 @@ public class YouTubeApiService {
             client.put("deviceMake", "Oculus")
                     .put("deviceModel", "Quest 3")
                     .put("androidSdkVersion", 32);
+        } else if ("ANDROID".equals(clientName)) {
+            client.put("androidSdkVersion", 35);
+        } else if ("IOS".equals(clientName)) {
+            client.put("deviceMake", "Apple")
+                    .put("deviceModel", "iPhone16,2")
+                    .put("osName", "iPhone")
+                    .put("osVersion", "18.3.2.22D82");
         }
         JSONObject body = new JSONObject()
                 .put("context", new JSONObject().put("client", client))

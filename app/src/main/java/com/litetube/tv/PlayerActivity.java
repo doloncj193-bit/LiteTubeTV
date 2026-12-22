@@ -278,6 +278,9 @@ public class PlayerActivity extends AppCompatActivity {
                 VideoStreamInfo info = apiService.fetchVideoStreams(video.id);
                 runOnUiThread(() -> {
                     currentStreamInfo = info;
+                    if (!TextUtils.isEmpty(info.userAgent)) {
+                        dataSourceFactory.getDefaultRequestProperties().set("User-Agent", info.userAgent);
+                    }
                     moreAdapter.setVideos(info.relatedVideos);
                     buildFallbackQueueAndPlay(info);
                 });
