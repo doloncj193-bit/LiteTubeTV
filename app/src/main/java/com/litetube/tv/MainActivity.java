@@ -264,6 +264,25 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        checkLastCrash();
+    }
+
+    private void checkLastCrash() {
+        android.content.SharedPreferences sp = getSharedPreferences(LiteTubeApp.PREFS_CRASH, MODE_PRIVATE);
+        String crash = sp.getString(LiteTubeApp.KEY_LAST_CRASH, null);
+        if (!TextUtils.isEmpty(crash)) {
+            sp.edit().remove(LiteTubeApp.KEY_LAST_CRASH).apply();
+            new AlertDialog.Builder(this)
+                    .setTitle("Player Error Details")
+                    .setMessage(crash)
+                    .setPositiveButton("OK", null)
+                    .show();
+        }
+    }
+
+    @Override
     public void onBackPressed() {
         confirmExit();
     }

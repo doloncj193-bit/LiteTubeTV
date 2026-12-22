@@ -1,6 +1,6 @@
 {
-  "versionCode": 5,
-  "versionName": "1.0.4",
-  "apkUrl": "https://github.com/doloncj193-bit/LiteTubeTV/releases/download/v1.0.4/LiteTubeTV-v1.0.4.apk",
-  "notes": "Optimized ExoPlayer RAM buffers and decoder fallback for Android 4.2 TVs, defaulted to 480p for smooth playback, and added cache-busted Live Update checks."
+  "versionCode": 6,
+  "versionName": "1.0.5",
+  "apkUrl": "https://github.com/doloncj193-bit/LiteTubeTV/releases/download/v1.0.5/LiteTubeTV-v1.0.5.apk",
+  "notes": "Added on-screen crash diagnostics and safe error handling in PlayerActivity."
 }

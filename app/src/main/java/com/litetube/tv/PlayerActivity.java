@@ -134,9 +134,18 @@ public class PlayerActivity extends AppCompatActivity {
         dataSourceFactory = new OkHttpDataSourceFactory(
                 NetworkClient.getStreamingClient(), NetworkClient.USER_AGENT);
 
-        bindViews();
-        initPlayer();
-        setupListeners();
+        try {
+            bindViews();
+            initPlayer();
+            setupListeners();
+        } catch (Throwable t) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Player Init Error")
+                    .setMessage(android.util.Log.getStackTraceString(t))
+                    .setPositiveButton("Back", (d, w) -> finish())
+                    .show();
+            return;
+        }
 
         VideoItem initial = (VideoItem) getIntent().getSerializableExtra(EXTRA_VIDEO);
         if (initial == null || TextUtils.isEmpty(initial.id)) {
@@ -411,12 +420,21 @@ public class PlayerActivity extends AppCompatActivity {
                     .createMediaSource(MediaItem.fromUri(Uri.parse(attempt.videoUrl)));
         }
 
-        player.setMediaSource(source);
-        player.prepare();
-        if (resumePositionMs > 0) {
-            player.seekTo(resumePositionMs);
+        try {
+            player.setMediaSource(source);
+            player.prepare();
+            if (resumePositionMs > 0) {
+                player.seekTo(resumePositionMs);
+            }
+            player.setPlayWhenReady(true);
+        } catch (Throwable t) {
+            layoutLoading.setVisibility(View.GONE);
+            new AlertDialog.Builder(this)
+                    .setTitle("Play Attempt Error")
+                    .setMessage(android.util.Log.getStackTraceString(t))
+                    .setPositiveButton("Back", (d, w) -> finish())
+                    .show();
         }
-        player.setPlayWhenReady(true);
     }
 
     private void tryNextFallbackStream(String lastErrorMsg) {
