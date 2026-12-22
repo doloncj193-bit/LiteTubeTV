@@ -22,6 +22,8 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.exoplayer2.MediaItem;
+import com.google.android.exoplayer2.DefaultLoadControl;
+import com.google.android.exoplayer2.DefaultRenderersFactory;
 import com.google.android.exoplayer2.ExoPlaybackException;
 import com.google.android.exoplayer2.Player;
 import com.google.android.exoplayer2.SimpleExoPlayer;
@@ -181,7 +183,17 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void initPlayer() {
-        player = new SimpleExoPlayer.Builder(this).build();
+        DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this)
+                .setEnableDecoderFallback(true);
+
+        // Lightweight buffer sizes for Android 4.2 TVs with limited RAM (prevents OOM crashes)
+        DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
+                .setBufferDurationsMs(5000, 15000, 1500, 3000)
+                .build();
+
+        player = new SimpleExoPlayer.Builder(this, renderersFactory)
+                .setLoadControl(loadControl)
+                .build();
         exoPlayerView.setPlayer(player);
         player.addListener(new Player.EventListener() {
             @Override
@@ -205,7 +217,8 @@ public class PlayerActivity extends AppCompatActivity {
 
             @Override
             public void onPlayerError(@NonNull ExoPlaybackException error) {
-                tryNextFallbackStream();
+                String msg = error.getCause() != null ? error.getCause().getMessage() : error.getMessage();
+                tryNextFallbackStream(msg);
             }
         });
     }
@@ -406,7 +419,7 @@ public class PlayerActivity extends AppCompatActivity {
         player.setPlayWhenReady(true);
     }
 
-    private void tryNextFallbackStream() {
+    private void tryNextFallbackStream(String lastErrorMsg) {
         if (player != null && player.getCurrentPosition() > 0) {
             resumePositionMs = player.getCurrentPosition();
         }
@@ -415,7 +428,14 @@ public class PlayerActivity extends AppCompatActivity {
             playAttempt(next);
         } else {
             layoutLoading.setVisibility(View.GONE);
-            Toast.makeText(this, "Playback failed on all available streams.", Toast.LENGTH_LONG).show();
+            new AlertDialog.Builder(this)
+                    .setTitle("Playback Error")
+                    .setMessage("Could not play video.\n\nDetails: " + (lastErrorMsg != null ? lastErrorMsg : "Unknown error"))
+                    .setPositiveButton("Retry", (d, w) -> {
+                        if (currentVideo != null) loadVideo(currentVideo);
+                    })
+                    .setNegativeButton("Back", (d, w) -> finish())
+                    .show();
         }
     }
 

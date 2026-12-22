@@ -27,7 +27,7 @@ public class PrefsManager {
     }
 
     public String getPreferredQuality() {
-        return prefs.getString(KEY_QUALITY, QUALITY_720P60);
+        return prefs.getString(KEY_QUALITY, QUALITY_480P);
     }
 
     public void setPreferredQuality(String quality) {

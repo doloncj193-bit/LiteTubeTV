@@ -28,8 +28,9 @@ public class UpdateManager {
 
     public static void checkForUpdate(Activity activity) {
         PrefsManager prefs = new PrefsManager(activity);
-        String manifestUrl = prefs.getUpdateManifestUrl();
-        String mirrorUrl = "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/version.json";
+        String bust = "?t=" + System.currentTimeMillis();
+        String manifestUrl = prefs.getUpdateManifestUrl() + bust;
+        String mirrorUrl = "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/version.json" + bust;
         Handler mainHandler = new Handler(Looper.getMainLooper());
 
         ProgressDialog checking = new ProgressDialog(activity);
