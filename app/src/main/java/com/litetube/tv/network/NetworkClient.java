@@ -1,22 +1,55 @@
 package com.litetube.tv.network;
 
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.X509TrustManager;
 import okhttp3.ConnectionSpec;
+import okhttp3.Dns;
+import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
+import okhttp3.RequestBody;
 import okhttp3.Response;
 
 /**
- * Provides a shared OkHttp 3.12 client configured for Android 4.2 TLS 1.2 compatibility.
+ * Provides a shared OkHttp 3.12 client configured for Android 4.2 TLS 1.2 compatibility
+ * and IPv4-preferred DNS resolution (prevents IPv6 timeouts on older Android TVs).
  */
 public class NetworkClient {
 
-    public static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 4.2.2; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0.4430.91 Safari/537.36";
+    public static final String USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 4.2.2; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+
+    private static final MediaType JSON_MEDIA_TYPE = MediaType.parse("application/json; charset=utf-8");
 
     private static volatile OkHttpClient instance;
+
+    private static final Dns IPV4_FIRST_DNS = hostname -> {
+        List<InetAddress> all = Dns.SYSTEM.lookup(hostname);
+        List<InetAddress> ipv4 = new ArrayList<>();
+        List<InetAddress> others = new ArrayList<>();
+        for (InetAddress addr : all) {
+            if (addr instanceof Inet4Address) {
+                ipv4.add(addr);
+            } else {
+                others.add(addr);
+            }
+        }
+        if (!ipv4.isEmpty()) {
+            ipv4.addAll(others);
+            return ipv4;
+        }
+        if (others.isEmpty()) {
+            throw new UnknownHostException("No addresses for " + hostname);
+        }
+        return others;
+    };
 
     public static OkHttpClient getClient() {
         if (instance == null) {
@@ -43,6 +76,7 @@ public class NetworkClient {
                 .build();
 
         return new OkHttpClient.Builder()
+                .dns(IPV4_FIRST_DNS)
                 .connectTimeout(connectTimeoutSec, TimeUnit.SECONDS)
                 .readTimeout(readTimeoutSec, TimeUnit.SECONDS)
                 .writeTimeout(readTimeoutSec, TimeUnit.SECONDS)
@@ -59,6 +93,24 @@ public class NetworkClient {
                 .url(url)
                 .header("User-Agent", USER_AGENT)
                 .header("Accept", "application/json")
+                .build();
+
+        try (Response response = getClient().newCall(request).execute()) {
+            if (!response.isSuccessful() || response.body() == null) {
+                throw new Exception("HTTP " + response.code() + " for " + url);
+            }
+            return response.body().string();
+        }
+    }
+
+    public static String postJson(String url, String jsonBody, String userAgent) throws Exception {
+        RequestBody body = RequestBody.create(JSON_MEDIA_TYPE, jsonBody);
+        Request request = new Request.Builder()
+                .url(url)
+                .post(body)
+                .header("User-Agent", userAgent != null ? userAgent : USER_AGENT)
+                .header("Accept", "application/json")
+                .header("Content-Type", "application/json")
                 .build();
 
         try (Response response = getClient().newCall(request).execute()) {

@@ -1,6 +1,6 @@
 {
-  "versionCode": 1,
-  "versionName": "1.0.0",
-  "apkUrl": "https://github.com/doloncj193-bit/LiteTubeTV/releases/download/v1.0.0/LiteTubeTV-v1.0.0.apk",
-  "notes": "Initial release for Android 4.2+ TVs with TLS 1.2 support, categories, in-app ExoPlayer (480p/720p60/1080p60), remote & mouse controls, and Live Update."
+  "versionCode": 2,
+  "versionName": "1.0.1",
+  "apkUrl": "https://github.com/doloncj193-bit/LiteTubeTV/releases/download/v1.0.1/LiteTubeTV-v1.0.1.apk",
+  "notes": "Fixed TV connection error by adding IPv4-first DNS and direct YouTube Innertube API support (no third-party server dependency)."
 }
