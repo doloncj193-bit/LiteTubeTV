@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -28,6 +29,9 @@ import com.google.android.exoplayer2.ExoPlaybackException;
 import com.google.android.exoplayer2.Player;
 import com.google.android.exoplayer2.SimpleExoPlayer;
 import com.google.android.exoplayer2.ext.okhttp.OkHttpDataSourceFactory;
+import com.google.android.exoplayer2.mediacodec.MediaCodecInfo;
+import com.google.android.exoplayer2.mediacodec.MediaCodecSelector;
+import com.google.android.exoplayer2.mediacodec.MediaCodecUtil;
 import com.google.android.exoplayer2.source.MediaSource;
 import com.google.android.exoplayer2.source.MergingMediaSource;
 import com.google.android.exoplayer2.source.ProgressiveMediaSource;
@@ -194,6 +198,34 @@ public class PlayerActivity extends AppCompatActivity {
     private void initPlayer() {
         DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this)
                 .setEnableDecoderFallback(true);
+
+        // On Android 4.x (API < 21), vendor hardware OMX decoders often crash natively (SIGSEGV)
+        // on YouTube fMP4 streams. Prefer Google's built-in software decoder (OMX.google.*).
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
+            renderersFactory.setMediaCodecSelector(new MediaCodecSelector() {
+                @NonNull
+                @Override
+                public List<MediaCodecInfo> getDecoderInfos(
+                        @NonNull String mimeType,
+                        boolean requiresSecureDecoder,
+                        boolean requiresTunnelingDecoder) throws MediaCodecUtil.DecoderQueryException {
+                    List<MediaCodecInfo> all = MediaCodecUtil.getDecoderInfos(
+                            mimeType, requiresSecureDecoder, requiresTunnelingDecoder);
+                    List<MediaCodecInfo> sw = new ArrayList<>();
+                    List<MediaCodecInfo> hw = new ArrayList<>();
+                    for (MediaCodecInfo info : all) {
+                        if (info.name != null && (info.name.startsWith("OMX.google.")
+                                || info.name.startsWith("c2.android."))) {
+                            sw.add(info);
+                        } else {
+                            hw.add(info);
+                        }
+                    }
+                    sw.addAll(hw);
+                    return sw;
+                }
+            });
+        }
 
         // Lightweight buffer sizes for Android 4.2 TVs with limited RAM (prevents OOM crashes)
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
