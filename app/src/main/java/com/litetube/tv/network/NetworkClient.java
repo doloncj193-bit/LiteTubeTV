@@ -30,7 +30,7 @@ public class NetworkClient {
 
     private static volatile OkHttpClient instance;
     private static volatile OkHttpClient streamingInstance;
-    private static final long STREAM_CHUNK_BYTES = 4L * 1024L * 1024L; // 4 MB chunks prevent YouTube 403
+    private static final long STREAM_CHUNK_BYTES = 2L * 1024L * 1024L; // 2 MB chunks prevent YouTube 403
 
     private static final Dns IPV4_FIRST_DNS = hostname -> {
         List<InetAddress> all = Dns.SYSTEM.lookup(hostname);

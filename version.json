@@ -1,6 +1,6 @@
 {
-  "versionCode": 15,
-  "versionName": "1.0.14",
-  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.14.apk",
-  "notes": "Enabled hardware MediaCodec on Android 4.4.4 for 720p60/1080p60 playback and increased Range chunks to 4MB."
+  "versionCode": 16,
+  "versionName": "1.0.15",
+  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.15.apk",
+  "notes": "Restored OMX.google software decoder for Android 4.4.4 stability with 2MB Range chunks."
 }
