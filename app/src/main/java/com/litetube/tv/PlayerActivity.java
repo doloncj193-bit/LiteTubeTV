@@ -216,9 +216,9 @@ public class PlayerActivity extends AppCompatActivity {
         DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this)
                 .setEnableDecoderFallback(true);
 
-        // On Android 4.x (API < 21), vendor hardware OMX decoders often crash natively (SIGSEGV)
-        // on YouTube fMP4 streams. Prefer Google's built-in software decoder (OMX.google.*).
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
+        // On Android 4.2/4.3 (API < 19), prefer software decoder; on Android 4.4.4+ use hardware decoder
+        // so 720p60 and 1080p60 play smoothly.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.KITKAT) {
             renderersFactory.setMediaCodecSelector(new MediaCodecSelector() {
                 @NonNull
                 @Override

@@ -1,6 +1,6 @@
 {
-  "versionCode": 14,
-  "versionName": "1.0.13",
-  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.13.apk",
-  "notes": "Updated video thumbnails to true 16:9 aspect ratio without cropping."
+  "versionCode": 15,
+  "versionName": "1.0.14",
+  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.14.apk",
+  "notes": "Enabled hardware MediaCodec on Android 4.4.4 for 720p60/1080p60 playback and increased Range chunks to 4MB."
 }
