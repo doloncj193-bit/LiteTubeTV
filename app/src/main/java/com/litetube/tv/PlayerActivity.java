@@ -81,6 +81,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     private LinearLayout layoutLoading;
     private TextView tvStatus;
+    private TextView tvDebugInfo;
     private LinearLayout layoutControls;
     private TextView tvTitle;
     private TextView tvVolumeBadge;
@@ -127,6 +128,11 @@ public class PlayerActivity extends AppCompatActivity {
     private boolean userSeeking = false;
     private boolean isPrepared = false;
     private String lastJsError = "";
+    private String webDiag = "";
+    private String defaultUaShort = "";
+    private volatile int proxyOk = 0;
+    private volatile int proxyFail = 0;
+    private volatile String lastProxyErr = "";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable hideOverlayRunnable = this::hideControls;
@@ -186,6 +192,7 @@ public class PlayerActivity extends AppCompatActivity {
         webView = findViewById(R.id.webPlayerView);
         layoutLoading = findViewById(R.id.layoutPlayerLoading);
         tvStatus = findViewById(R.id.tvPlayerStatus);
+        tvDebugInfo = findViewById(R.id.tvDebugInfo);
         layoutControls = findViewById(R.id.layoutControlsOverlay);
         tvTitle = findViewById(R.id.tvPlayerTitle);
         tvVolumeBadge = findViewById(R.id.tvVolumeBadge);
@@ -221,6 +228,7 @@ public class PlayerActivity extends AppCompatActivity {
             isPrepared = true;
             layoutLoading.setVisibility(View.GONE);
             mp.start();
+            updateDebugBanner();
             updatePlayPauseButton();
             resetAutoHide();
         });
@@ -264,15 +272,28 @@ public class PlayerActivity extends AppCompatActivity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
             ws.setMediaPlaybackRequiresUserGesture(false);
         }
+        // Capture real system WebView Chromium version for diagnostics
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
+                String defUa = WebSettings.getDefaultUserAgent(this);
+                int idx = defUa.indexOf("Chrome/");
+                if (idx >= 0) {
+                    int end = defUa.indexOf(' ', idx);
+                    defaultUaShort = end > idx ? defUa.substring(idx, end) : defUa.substring(idx);
+                } else {
+                    defaultUaShort = "SDK" + Build.VERSION.SDK_INT;
+                }
+            } else {
+                defaultUaShort = "SDK" + Build.VERSION.SDK_INT;
+            }
+        } catch (Exception e) {
+            defaultUaShort = "SDK" + Build.VERSION.SDK_INT;
+        }
         // CRITICAL: keep KitKat Chrome/33 UA so YouTube serves ES5 "tcl" player JS
         ws.setUserAgentString(KITKAT_WEB_UA);
 
         try {
             CookieManager.getInstance().setAcceptCookie(true);
-        } catch (Exception ignored) {
-        }
-        try {
-            webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         } catch (Exception ignored) {
         }
         webView.setBackgroundColor(0xFF000000);
@@ -282,8 +303,9 @@ public class PlayerActivity extends AppCompatActivity {
             @Override
             public boolean onConsoleMessage(ConsoleMessage cm) {
                 if (cm != null && cm.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
-                    lastJsError = cm.message();
-                    Log.w(TAG, "WebJS ERR: " + cm.message() + " @" + cm.lineNumber());
+                    lastJsError = cm.message() + " @" + cm.lineNumber();
+                    Log.w(TAG, "WebJS ERR: " + lastJsError);
+                    handler.post(PlayerActivity.this::updateDebugBanner);
                 }
                 return super.onConsoleMessage(cm);
             }
@@ -339,7 +361,7 @@ public class PlayerActivity extends AppCompatActivity {
                     }
                     String ct = resp.header("Content-Type", "text/html; charset=utf-8");
                     String mime = ct;
-                    String encoding = "utf-8";
+                    String encoding = null;
                     int semi = ct.indexOf(';');
                     if (semi >= 0) {
                         mime = ct.substring(0, semi).trim();
@@ -349,10 +371,33 @@ public class PlayerActivity extends AppCompatActivity {
                             encoding = rest.substring(cs + 8).trim();
                         }
                     }
+                    String lowerMime = mime.toLowerCase(Locale.US);
+                    if (lowerMime.startsWith("text/") || lowerMime.contains("javascript") || lowerMime.contains("json")) {
+                        if (TextUtils.isEmpty(encoding)) encoding = "utf-8";
+                    } else {
+                        encoding = null;
+                    }
+
+                    // Patch inline ES6 arrow functions & add ES5 Promise/Object.assign/globalThis/onerror polyfill
+                    if (lowerMime.contains("text/html") && (url.contains("/embed/") || url.contains("/watch"))) {
+                        String html = resp.body().string();
+                        html = patchHtmlForKitKat(html);
+                        proxyOk++;
+                        handler.post(PlayerActivity.this::updateDebugBanner);
+                        return new WebResourceResponse(
+                                mime,
+                                "utf-8",
+                                new java.io.ByteArrayInputStream(html.getBytes("UTF-8")));
+                    }
+
+                    proxyOk++;
                     InputStream is = resp.body().byteStream();
                     return new WebResourceResponse(mime, encoding, is);
                 } catch (Exception e) {
+                    proxyFail++;
+                    lastProxyErr = e.getClass().getSimpleName() + ": " + e.getMessage();
                     Log.w(TAG, "TLS proxy skip for " + url + ": " + e.getMessage());
+                    handler.post(PlayerActivity.this::updateDebugBanner);
                     return null;
                 }
             }
@@ -435,6 +480,69 @@ public class PlayerActivity extends AppCompatActivity {
                 || path.endsWith(".woff2");
     }
 
+    private String patchHtmlForKitKat(String html) {
+        if (html == null) return "";
+        // Fix YouTube inline ES6 arrow functions that throw SyntaxError on Chrome 30/33
+        html = html.replace("res => window.ytAtN = res", "function(res){window.ytAtN=res;}");
+        html = html.replace("() => {window.ytAtN();", "function(){window.ytAtN();");
+        html = html.replace("() => window.ytAtN()", "function(){window.ytAtN();}");
+
+        // Inject minimal ES5 polyfills + global error capture right after <head>
+        String polyfill = "<script>"
+                + "if(typeof globalThis==='undefined'){window.globalThis=window;}"
+                + "if(typeof Object.assign!=='function'){Object.assign=function(t){for(var i=1;i<arguments.length;i++){var s=arguments[i];if(s){for(var k in s){if(Object.prototype.hasOwnProperty.call(s,k)){t[k]=s[k];}}}}return t;};}"
+                + "if(typeof Promise!=='function'){window.Promise=function(fn){var self=this;self._s=0;self._v=undefined;self._cb=[];"
+                + "function done(st,v){if(self._s!==0)return;self._s=st;self._v=v;setTimeout(function(){for(var i=0;i<self._cb.length;i++){run(self._cb[i]);}self._cb=[];},0);}"
+                + "function run(h){var cb=self._s===1?h.ok:h.er;if(!cb){if(self._s===1)h.res(self._v);else h.rej(self._v);return;}try{var r=cb(self._v);if(r&&typeof r.then==='function'){r.then(h.res,h.rej);}else{h.res(r);}}catch(e){h.rej(e);}}"
+                + "this.then=function(ok,er){return new Promise(function(res,rej){var h={ok:ok,er:er,res:res,rej:rej};if(self._s===0)self._cb.push(h);else setTimeout(function(){run(h);},0);});};"
+                + "this['catch']=function(er){return this.then(null,er);};"
+                + "try{fn(function(v){done(1,v);},function(e){done(2,e);});}catch(e){done(2,e);}};"
+                + "Promise.resolve=function(v){return new Promise(function(r){r(v);});};"
+                + "Promise.reject=function(e){return new Promise(function(_,j){j(e);});};"
+                + "Promise.all=function(arr){return new Promise(function(res,rej){var out=[],rem=arr.length;if(!rem){res(out);return;}for(var i=0;i<arr.length;i++){(function(idx){Promise.resolve(arr[idx]).then(function(v){out[idx]=v;rem--;if(!rem)res(out);},rej);})(i);}});};"
+                + "}"
+                + "window.onerror=function(msg,src,line){if(window.LiteTubeBridge){window.LiteTubeBridge.onJsError(String(msg)+' @'+line);}};"
+                + "</script>";
+
+        int headIdx = html.indexOf("<head");
+        if (headIdx >= 0) {
+            int closeIdx = html.indexOf('>', headIdx);
+            if (closeIdx >= 0) {
+                return html.substring(0, closeIdx + 1) + polyfill + html.substring(closeIdx + 1);
+            }
+        }
+        return polyfill + html;
+    }
+
+    private void updateDebugBanner() {
+        if (tvDebugInfo == null) return;
+        if (!usingWebView && isPrepared && videoView.isPlaying()) {
+            tvDebugInfo.setVisibility(View.GONE);
+            return;
+        }
+        if (usingWebView && webPlaying) {
+            tvDebugInfo.setVisibility(View.GONE);
+            return;
+        }
+        String mode = usingWebView ? (currentWebMode == WEB_MODE_MOBILE ? "WEB_MOB" : "WEB_EMB") : "NATIVE";
+        StringBuilder sb = new StringBuilder();
+        sb.append(defaultUaShort).append(" | ").append(mode);
+        if (usingWebView) {
+            sb.append(" | px=").append(proxyOk).append("/").append(proxyFail);
+        }
+        if (!TextUtils.isEmpty(webDiag)) {
+            sb.append(" | ").append(webDiag);
+        }
+        if (!TextUtils.isEmpty(lastJsError)) {
+            sb.append("\nJS: ").append(lastJsError.length() > 110 ? lastJsError.substring(0, 110) : lastJsError);
+        }
+        if (!TextUtils.isEmpty(lastProxyErr) && proxyFail > 0) {
+            sb.append("\nPX: ").append(lastProxyErr.length() > 90 ? lastProxyErr.substring(0, 90) : lastProxyErr);
+        }
+        tvDebugInfo.setVisibility(View.VISIBLE);
+        tvDebugInfo.setText(sb.toString());
+    }
+
     private class WebBridge {
         @JavascriptInterface
         public void onEmbedUnavailable() {
@@ -448,6 +556,22 @@ public class PlayerActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public void onJsError(String msg) {
+            handler.post(() -> {
+                lastJsError = msg;
+                updateDebugBanner();
+            });
+        }
+
+        @JavascriptInterface
+        public void onDiag(String msg) {
+            handler.post(() -> {
+                webDiag = msg;
+                updateDebugBanner();
+            });
+        }
+
+        @JavascriptInterface
         public void onState(boolean playing, int curSec, int durSec) {
             handler.post(() -> {
                 webPlaying = playing;
@@ -456,6 +580,7 @@ public class PlayerActivity extends AppCompatActivity {
                 if (playing) {
                     layoutLoading.setVisibility(View.GONE);
                 }
+                updateDebugBanner();
                 updatePlayPauseButton();
             });
         }
@@ -483,6 +608,12 @@ public class PlayerActivity extends AppCompatActivity {
                 + "var btn=document.querySelector('.ytp-large-play-button');"
                 + "if(btn){btn.click();}"
                 + "var v=document.querySelector('video');"
+                + "if(window.LiteTubeBridge){"
+                + "var inf='v='+(v?'Y':'N');"
+                + "if(v){inf+=' rs='+v.readyState+' ns='+v.networkState+' p='+(v.paused?1:0)+' src='+(v.currentSrc?'Y':'N')+' err='+(v.error?v.error.code:0);}"
+                + "else{var btxt=(document.body&&document.body.innerText)?document.body.innerText.replace(/\\s+/g,' ').substring(0,50):'empty';inf+=' txt='+btxt;}"
+                + "window.LiteTubeBridge.onDiag(inf);"
+                + "}"
                 + "if(v){"
                 + "if(v.paused){try{v.play();}catch(e){}}"
                 + "if(window.LiteTubeBridge){window.LiteTubeBridge.onState(!v.paused,Math.floor(v.currentTime||0),Math.floor(v.duration||0));}"
@@ -571,6 +702,11 @@ public class PlayerActivity extends AppCompatActivity {
         webDurationSec = 0;
         triedMobileFallback = false;
         lastJsError = "";
+        webDiag = "loading";
+        proxyOk = 0;
+        proxyFail = 0;
+        lastProxyErr = "";
+        updateDebugBanner();
 
         tvTitle.setText(video.title);
         layoutLoading.setVisibility(View.VISIBLE);
@@ -716,6 +852,8 @@ public class PlayerActivity extends AppCompatActivity {
         currentWebMode = mode;
         webPlaying = false;
         autoPlayAttempts = 0;
+        webDiag = "loading page";
+        updateDebugBanner();
         handler.removeCallbacks(webAutoPlayRunnable);
 
         try {
