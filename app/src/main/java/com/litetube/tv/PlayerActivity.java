@@ -419,7 +419,8 @@ public class PlayerActivity extends AppCompatActivity {
 
         int targetHeight = 480;
         if (PrefsManager.QUALITY_1080P.equals(selectedQuality) || "1080p60".equals(selectedQuality)) {
-            targetHeight = 1080;
+            // Android 4.x OMX.google software decoder crashes on 1080p; use 720p HD on API < 21
+            targetHeight = Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP ? 720 : 1080;
         } else if (PrefsManager.QUALITY_720P.equals(selectedQuality) || "720p60".equals(selectedQuality)) {
             targetHeight = 720;
         }
@@ -454,8 +455,8 @@ public class PlayerActivity extends AppCompatActivity {
             attemptQueue.add(new PlaybackAttempt("HLS Auto", info.hlsUrl, null, true));
         }
 
-        // 4. Add remaining non-H264 adaptive streams as last resort
-        if (!TextUtils.isEmpty(info.bestAudioUrl)) {
+        // 4. Add remaining non-H264 adaptive streams only on Android 5.0+ (VP9/AV1 crashes on 4.x)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && !TextUtils.isEmpty(info.bestAudioUrl)) {
             for (VideoStreamInfo.StreamCandidate c : info.adaptiveVideos) {
                 if (!c.isH264) {
                     attemptQueue.add(new PlaybackAttempt(c.label, c.url, info.bestAudioUrl, false));
