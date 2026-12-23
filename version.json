@@ -1,6 +1,1 @@
-{
-  "versionCode": 24,
-  "versionName": "2.0.0",
-  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v2.0.0.apk",
-  "notes": "Replaced ExoPlayer with lightweight Native Android VideoView + YouTube WebView Embed fallback."
-}
+{"versionCode":25,"versionName":"2.1.0","apkUrl":"https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v2.1.0.apk","notes":"v2.1.0 KitKat ES5 WebView (tcl JS) + TLS 1.2 proxy + Embed/Mobile auto-fallback"}

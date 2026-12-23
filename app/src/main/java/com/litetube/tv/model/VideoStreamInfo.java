@@ -32,6 +32,7 @@ public class VideoStreamInfo {
     public String userAgent;
     public String hlsUrl;
     public String bestAudioUrl;
+    public boolean playableInEmbed = true;
     public final List<String> audioUrls = new ArrayList<>();
     public final List<StreamCandidate> adaptiveVideos = new ArrayList<>();
     public final List<StreamCandidate> progressiveStreams = new ArrayList<>();

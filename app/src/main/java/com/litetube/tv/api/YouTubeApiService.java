@@ -221,7 +221,9 @@ public class YouTubeApiService {
         }
         JSONObject body = new JSONObject()
                 .put("context", new JSONObject().put("client", client))
-                .put("videoId", videoId);
+                .put("videoId", videoId)
+                .put("contentCheckOk", true)
+                .put("racyCheckOk", true);
 
         String resp = NetworkClient.postJson(YT_PLAYER_URL, body.toString(), ua);
         JSONObject json = new JSONObject(resp);
@@ -236,6 +238,11 @@ public class YouTubeApiService {
         if (details != null) {
             info.title = details.optString("title", "");
             info.author = details.optString("author", "");
+        }
+
+        JSONObject playability = json.optJSONObject("playabilityStatus");
+        if (playability != null) {
+            info.playableInEmbed = playability.optBoolean("playableInEmbed", true);
         }
 
         JSONObject streamingData = json.optJSONObject("streamingData");
