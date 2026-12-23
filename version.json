@@ -1,6 +1,6 @@
 {
-  "versionCode": 16,
-  "versionName": "1.0.15",
-  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.15.apk",
-  "notes": "Restored OMX.google software decoder for Android 4.4.4 stability with 2MB Range chunks."
+  "versionCode": 17,
+  "versionName": "1.0.16",
+  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.16.apk",
+  "notes": "Prioritized itag=140 AAC audio and added alternate audio fallback to eliminate HTTP 403."
 }

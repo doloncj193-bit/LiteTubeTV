@@ -252,6 +252,7 @@ public class YouTubeApiService {
 
         JSONArray adaptive = streamingData.optJSONArray("adaptiveFormats");
         int bestAudioScore = -1;
+        List<String> otherAudios = new ArrayList<>();
         if (adaptive != null) {
             for (int i = 0; i < adaptive.length(); i++) {
                 JSONObject f = adaptive.optJSONObject(i);
@@ -261,9 +262,16 @@ public class YouTubeApiService {
                 if (TextUtils.isEmpty(url) || TextUtils.isEmpty(mime)) continue;
 
                 if (mime.startsWith("audio/")) {
+                    int itag = f.optInt("itag", 0);
                     boolean isAac = mime.contains("mp4a") || mime.contains("mp4");
                     int bitrate = f.optInt("bitrate", 0);
-                    int score = (isAac ? 1_000_000 : 0) + bitrate;
+                    // itag=140 (128kbps AAC-LC) is most reliable against HTTP 403
+                    int score = (itag == 140 ? 10_000_000 : 0) + (isAac ? 1_000_000 : 0) + bitrate;
+                    if (itag == 140) {
+                        info.audioUrls.add(0, url);
+                    } else if (isAac) {
+                        otherAudios.add(url);
+                    }
                     if (score > bestAudioScore) {
                         bestAudioScore = score;
                         info.bestAudioUrl = url;
@@ -278,6 +286,10 @@ public class YouTubeApiService {
                             label, height, fps, isH264, false, url));
                 }
             }
+        }
+        info.audioUrls.addAll(otherAudios);
+        if (info.bestAudioUrl == null && !info.audioUrls.isEmpty()) {
+            info.bestAudioUrl = info.audioUrls.get(0);
         }
         return info;
     }

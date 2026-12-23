@@ -418,11 +418,16 @@ public class PlayerActivity extends AppCompatActivity {
             targetFps = 30;
         }
 
-        // 1. Add matching adaptive H.264 stream + AAC audio first
+        // 1. Add matching adaptive H.264 stream + AAC audio first (with alternate audio URLs if 403)
         if (!TextUtils.isEmpty(info.bestAudioUrl)) {
             VideoStreamInfo.StreamCandidate bestMatch = findBestAdaptive(info.adaptiveVideos, targetHeight, targetFps, true);
             if (bestMatch != null) {
                 attemptQueue.add(new PlaybackAttempt(bestMatch.label, bestMatch.url, info.bestAudioUrl, false));
+                for (String altAudio : info.audioUrls) {
+                    if (!altAudio.equals(info.bestAudioUrl)) {
+                        attemptQueue.add(new PlaybackAttempt(bestMatch.label + " (alt)", bestMatch.url, altAudio, false));
+                    }
+                }
             }
             // Also add lower H.264 adaptive fallbacks
             for (VideoStreamInfo.StreamCandidate c : info.adaptiveVideos) {
