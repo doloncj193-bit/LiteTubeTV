@@ -1,6 +1,6 @@
 {
-  "versionCode": 8,
-  "versionName": "1.0.7",
-  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.7.apk",
-  "notes": "Fixed AV1 vs H.264 stream selection bug and switched PlayerView to TextureView for Android 4.2 TV compatibility."
+  "versionCode": 9,
+  "versionName": "1.0.8",
+  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.8.apk",
+  "notes": "Fixed UpdateManager directory creation and download timeout, plus AV1/H264 filter and TextureView."
 }

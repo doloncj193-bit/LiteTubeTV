@@ -99,15 +99,25 @@ public class UpdateManager {
         new Thread(() -> {
             try {
                 File outDir = activity.getExternalCacheDir();
-                if (outDir == null) outDir = activity.getCacheDir();
+                if (outDir == null) {
+                    outDir = activity.getCacheDir();
+                }
+                if (!outDir.exists()) {
+                    outDir.mkdirs();
+                }
                 File apkFile = new File(outDir, "litetube_update.apk");
+
+                okhttp3.OkHttpClient dlClient = NetworkClient.getClient().newBuilder()
+                        .readTimeout(90, java.util.concurrent.TimeUnit.SECONDS)
+                        .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                        .build();
 
                 Request req = new Request.Builder()
                         .url(apkUrl)
                         .header("User-Agent", NetworkClient.USER_AGENT)
                         .build();
 
-                try (Response resp = NetworkClient.getClient().newCall(req).execute()) {
+                try (Response resp = dlClient.newCall(req).execute()) {
                     if (!resp.isSuccessful() || resp.body() == null) {
                         throw new Exception("Download failed: HTTP " + resp.code());
                     }
@@ -121,7 +131,8 @@ public class UpdateManager {
                     }
                 }
 
-                // Make world-readable on Android 4.2 so system PackageInstaller can read it
+                outDir.setExecutable(true, false);
+                outDir.setReadable(true, false);
                 apkFile.setReadable(true, false);
 
                 mainHandler.post(() -> {
