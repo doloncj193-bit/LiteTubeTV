@@ -1,6 +1,6 @@
 {
-  "versionCode": 12,
-  "versionName": "1.0.11",
-  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.11.apk",
-  "notes": "Added fine-grained input format and codec selector traces."
+  "versionCode": 13,
+  "versionName": "1.0.12",
+  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.12.apk",
+  "notes": "Fixed YouTube HTTP 403 playback error by adding 1MB Range-chunking OkHttp interceptor."
 }

@@ -387,9 +387,10 @@ public class PlayerActivity extends AppCompatActivity {
                         + " audio=" + (info.bestAudioUrl != null));
                 runOnUiThread(() -> {
                     currentStreamInfo = info;
-                    if (!TextUtils.isEmpty(info.userAgent)) {
-                        dataSourceFactory.getDefaultRequestProperties().set("User-Agent", info.userAgent);
-                    }
+                    String streamUa = !TextUtils.isEmpty(info.userAgent)
+                            ? info.userAgent : NetworkClient.USER_AGENT;
+                    dataSourceFactory = new OkHttpDataSourceFactory(
+                            NetworkClient.getStreamingClient(), streamUa);
                     moreAdapter.setVideos(info.relatedVideos);
                     buildFallbackQueueAndPlay(info);
                 });

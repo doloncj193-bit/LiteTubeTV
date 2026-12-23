@@ -29,6 +29,8 @@ public class NetworkClient {
     private static final MediaType JSON_MEDIA_TYPE = MediaType.parse("application/json; charset=utf-8");
 
     private static volatile OkHttpClient instance;
+    private static volatile OkHttpClient streamingInstance;
+    private static final long STREAM_CHUNK_BYTES = 1024L * 1024L; // 1 MB chunks prevent YouTube 403
 
     private static final Dns IPV4_FIRST_DNS = hostname -> {
         List<InetAddress> all = Dns.SYSTEM.lookup(hostname);
@@ -63,7 +65,38 @@ public class NetworkClient {
     }
 
     public static OkHttpClient getStreamingClient() {
-        return getClient();
+        if (streamingInstance == null) {
+            synchronized (NetworkClient.class) {
+                if (streamingInstance == null) {
+                    streamingInstance = getClient().newBuilder()
+                            .addInterceptor(chain -> {
+                                Request req = chain.request();
+                                String host = req.url().host();
+                                if (host != null && host.contains("googlevideo.com")) {
+                                    String range = req.header("Range");
+                                    if (range == null || range.isEmpty()) {
+                                        req = req.newBuilder()
+                                                .header("Range", "bytes=0-" + (STREAM_CHUNK_BYTES - 1))
+                                                .build();
+                                    } else if (range.startsWith("bytes=") && range.endsWith("-")) {
+                                        try {
+                                            long start = Long.parseLong(
+                                                    range.substring(6, range.length() - 1).trim());
+                                            long end = start + STREAM_CHUNK_BYTES - 1;
+                                            req = req.newBuilder()
+                                                    .header("Range", "bytes=" + start + "-" + end)
+                                                    .build();
+                                        } catch (NumberFormatException ignored) {
+                                        }
+                                    }
+                                }
+                                return chain.proceed(req);
+                            })
+                            .build();
+                }
+            }
+        }
+        return streamingInstance;
     }
 
     private static OkHttpClient buildClient(int connectTimeoutSec, int readTimeoutSec) {
