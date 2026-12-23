@@ -273,7 +273,7 @@ public class YouTubeApiService {
                     if (height <= 0) continue;
                     int fps = f.optInt("fps", 30);
                     String label = f.optString("qualityLabel", height + (fps >= 50 ? "p60" : "p"));
-                    boolean isH264 = mime.contains("avc1") || mime.contains("mp4");
+                    boolean isH264 = mime.contains("avc1");
                     info.adaptiveVideos.add(new VideoStreamInfo.StreamCandidate(
                             label, height, fps, isH264, false, url));
                 }

@@ -1,6 +1,6 @@
 {
-  "versionCode": 7,
-  "versionName": "1.0.6",
-  "apkUrl": "https://github.com/doloncj193-bit/LiteTubeTV/releases/download/v1.0.6/LiteTubeTV-v1.0.6.apk",
-  "notes": "Fixed Android 4.2 native MediaCodec crash by preferring OMX.google software decoders on Android 4.x devices."
+  "versionCode": 8,
+  "versionName": "1.0.7",
+  "apkUrl": "https://github.com/doloncj193-bit/LiteTubeTV/releases/download/v1.0.7/LiteTubeTV-v1.0.7.apk",
+  "notes": "Fixed AV1 vs H.264 stream selection bug and switched PlayerView to TextureView for Android 4.2 TV compatibility."
 }
