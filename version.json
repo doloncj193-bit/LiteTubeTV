@@ -1,1 +1,1 @@
-{"versionCode":26,"versionName":"2.1.1","apkUrl":"https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v2.1.1.apk","notes":"v2.1.1 Fix inline ES6 arrows + ES5 Promise polyfill + remove HW layer bug + live diagnostic strip"}
+{"versionCode":27,"versionName":"2.1.2","apkUrl":"https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v2.1.2.apk","notes":"v2.1.2 Always-on-top live diagnostic strip + WebView init safety"}

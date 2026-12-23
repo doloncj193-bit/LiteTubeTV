@@ -45,22 +45,6 @@
             android:textSize="14sp" />
     </LinearLayout>
 
-    <!-- Live diagnostic strip (hidden automatically once video plays) -->
-    <TextView
-        android:id="@+id/tvDebugInfo"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top"
-        android:background="#AA000000"
-        android:paddingLeft="10dp"
-        android:paddingTop="4dp"
-        android:paddingRight="10dp"
-        android:paddingBottom="4dp"
-        android:text="Initializing..."
-        android:textColor="#00FFAA"
-        android:textSize="11sp"
-        android:visibility="visible" />
-
     <!-- Custom TV Remote + Mouse Overlay -->
     <LinearLayout
         android:id="@+id/layoutControlsOverlay"
@@ -325,4 +309,21 @@
                 android:layout_height="145dp" />
         </LinearLayout>
     </LinearLayout>
+
+    <!-- Always-on-top live diagnostic strip (hides automatically once video actually plays) -->
+    <TextView
+        android:id="@+id/tvDebugInfo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:background="#EE000000"
+        android:paddingLeft="12dp"
+        android:paddingTop="6dp"
+        android:paddingRight="12dp"
+        android:paddingBottom="6dp"
+        android:text="v2.1.2 Initializing..."
+        android:textColor="#00FF88"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:visibility="visible" />
 </FrameLayout>

@@ -174,7 +174,12 @@ public class PlayerActivity extends AppCompatActivity {
 
         bindViews();
         setupVideoView();
-        setupWebView();
+        try {
+            setupWebView();
+        } catch (Throwable t) {
+            lastJsError = "WebViewInit: " + t.getClass().getSimpleName() + " " + t.getMessage();
+            updateDebugBanner();
+        }
         setupListeners();
 
         VideoItem initial = (VideoItem) getIntent().getSerializableExtra(EXTRA_VIDEO);
@@ -526,7 +531,7 @@ public class PlayerActivity extends AppCompatActivity {
         }
         String mode = usingWebView ? (currentWebMode == WEB_MODE_MOBILE ? "WEB_MOB" : "WEB_EMB") : "NATIVE";
         StringBuilder sb = new StringBuilder();
-        sb.append(defaultUaShort).append(" | ").append(mode);
+        sb.append("v2.1.2 | ").append(defaultUaShort).append(" | ").append(mode);
         if (usingWebView) {
             sb.append(" | px=").append(proxyOk).append("/").append(proxyFail);
         }
@@ -541,6 +546,7 @@ public class PlayerActivity extends AppCompatActivity {
         }
         tvDebugInfo.setVisibility(View.VISIBLE);
         tvDebugInfo.setText(sb.toString());
+        tvDebugInfo.bringToFront();
     }
 
     private class WebBridge {
@@ -724,6 +730,11 @@ public class PlayerActivity extends AppCompatActivity {
         videoView.setVisibility(View.VISIBLE);
 
         new Thread(() -> {
+            // Also expose native player step on screen
+            handler.post(() -> {
+                webDiag = "fetching streams...";
+                updateDebugBanner();
+            });
             VideoStreamInfo info = null;
             try {
                 info = apiService.fetchVideoStreams(video.id, 0);
