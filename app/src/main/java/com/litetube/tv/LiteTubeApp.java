@@ -16,6 +16,8 @@ public class LiteTubeApp extends MultiDexApplication {
 
     public static final String PREFS_CRASH = "litetube_crash_prefs";
     public static final String KEY_LAST_CRASH = "last_crash_trace";
+    public static final String KEY_LAST_STEP = "last_player_step";
+    public static final String KEY_PLAYER_EXITED_CLEAN = "player_exited_clean";
 
     @Override
     protected void attachBaseContext(Context base) {

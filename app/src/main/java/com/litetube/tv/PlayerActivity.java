@@ -125,9 +125,25 @@ public class PlayerActivity extends AppCompatActivity {
         context.startActivity(intent);
     }
 
+    private void traceStep(String step) {
+        getSharedPreferences(LiteTubeApp.PREFS_CRASH, MODE_PRIVATE)
+                .edit()
+                .putString(LiteTubeApp.KEY_LAST_STEP, step)
+                .putBoolean(LiteTubeApp.KEY_PLAYER_EXITED_CLEAN, false)
+                .commit();
+    }
+
+    private void markCleanExit() {
+        getSharedPreferences(LiteTubeApp.PREFS_CRASH, MODE_PRIVATE)
+                .edit()
+                .putBoolean(LiteTubeApp.KEY_PLAYER_EXITED_CLEAN, true)
+                .commit();
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        traceStep("1. onCreate start");
         setContentView(R.layout.activity_player);
 
         prefs = new PrefsManager(this);
@@ -239,10 +255,12 @@ public class PlayerActivity extends AppCompatActivity {
         player.addListener(new Player.EventListener() {
             @Override
             public void onPlaybackStateChanged(int state) {
+                traceStep("5. state=" + state);
                 if (state == Player.STATE_BUFFERING) {
                     layoutLoading.setVisibility(View.VISIBLE);
                     tvStatus.setText("Buffering...");
                 } else if (state == Player.STATE_READY) {
+                    traceStep("6. STATE_READY");
                     layoutLoading.setVisibility(View.GONE);
                     updatePlayPauseButton();
                 } else if (state == Player.STATE_ENDED) {
@@ -259,13 +277,17 @@ public class PlayerActivity extends AppCompatActivity {
             @Override
             public void onPlayerError(@NonNull ExoPlaybackException error) {
                 String msg = error.getCause() != null ? error.getCause().getMessage() : error.getMessage();
+                traceStep("ERR: type=" + error.type + " msg=" + msg);
                 tryNextFallbackStream(msg);
             }
         });
     }
 
     private void setupListeners() {
-        btnBack.setOnClickListener(v -> finish());
+        btnBack.setOnClickListener(v -> {
+            markCleanExit();
+            finish();
+        });
         btnBackward.setOnClickListener(v -> seekRelative(-10_000));
         btnForward.setOnClickListener(v -> seekRelative(10_000));
         btnPlayPause.setOnClickListener(v -> togglePlayPause());
@@ -329,7 +351,11 @@ public class PlayerActivity extends AppCompatActivity {
 
         new Thread(() -> {
             try {
+                traceStep("2. fetching streams for " + video.id);
                 VideoStreamInfo info = apiService.fetchVideoStreams(video.id);
+                traceStep("3. fetched adapt=" + info.adaptiveVideos.size()
+                        + " prog=" + info.progressiveStreams.size()
+                        + " audio=" + (info.bestAudioUrl != null));
                 runOnUiThread(() -> {
                     currentStreamInfo = info;
                     if (!TextUtils.isEmpty(info.userAgent)) {
@@ -434,6 +460,7 @@ public class PlayerActivity extends AppCompatActivity {
         }
         attemptIndex = idx;
         PlaybackAttempt attempt = attemptQueue.get(idx);
+        traceStep("4. playAttempt " + attempt.label + " hasAudio=" + (attempt.audioUrl != null));
         tvStatus.setText("Playing (" + attempt.label + ")...");
         layoutLoading.setVisibility(View.VISIBLE);
 
@@ -651,6 +678,7 @@ public class PlayerActivity extends AppCompatActivity {
                     hideControls();
                     return true;
                 }
+                markCleanExit();
                 finish();
                 return true;
             }

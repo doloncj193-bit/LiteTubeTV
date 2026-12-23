@@ -279,6 +279,19 @@ public class MainActivity extends AppCompatActivity {
                     .setMessage(crash)
                     .setPositiveButton("OK", null)
                     .show();
+            return;
+        }
+        String lastStep = sp.getString(LiteTubeApp.KEY_LAST_STEP, null);
+        boolean clean = sp.getBoolean(LiteTubeApp.KEY_PLAYER_EXITED_CLEAN, true);
+        if (!TextUtils.isEmpty(lastStep) && !clean) {
+            sp.edit().remove(LiteTubeApp.KEY_LAST_STEP)
+                    .putBoolean(LiteTubeApp.KEY_PLAYER_EXITED_CLEAN, true)
+                    .apply();
+            new AlertDialog.Builder(this)
+                    .setTitle("Player Stopped At Step")
+                    .setMessage(lastStep)
+                    .setPositiveButton("OK", null)
+                    .show();
         }
     }
 
