@@ -1,6 +1,6 @@
 {
-  "versionCode": 23,
-  "versionName": "1.0.22",
-  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.22.apk",
-  "notes": "Replaced OkHttpDataSource interceptor with seamless YoutubeChunkedDataSource so full videos play without stalling or buffering."
+  "versionCode": 24,
+  "versionName": "2.0.0",
+  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v2.0.0.apk",
+  "notes": "Replaced ExoPlayer with lightweight Native Android VideoView + YouTube WebView Embed fallback."
 }

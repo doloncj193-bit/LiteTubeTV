@@ -1,9 +1,12 @@
 package com.litetube.tv;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
 import android.media.AudioManager;
+import android.media.MediaPlayer;
 import android.net.Uri;
+import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -12,54 +15,42 @@ import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.webkit.SslErrorHandler;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
-import androidx.annotation.NonNull;
+import android.widget.VideoView;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-import com.google.android.exoplayer2.MediaItem;
-import com.google.android.exoplayer2.DefaultLoadControl;
-import com.google.android.exoplayer2.DefaultRenderersFactory;
-import com.google.android.exoplayer2.ExoPlaybackException;
-import com.google.android.exoplayer2.Player;
-import com.google.android.exoplayer2.SimpleExoPlayer;
-import com.google.android.exoplayer2.analytics.AnalyticsListener;
-import com.google.android.exoplayer2.mediacodec.MediaCodecInfo;
-import com.google.android.exoplayer2.mediacodec.MediaCodecSelector;
-import com.google.android.exoplayer2.mediacodec.MediaCodecUtil;
-import com.google.android.exoplayer2.source.MediaSource;
-import com.google.android.exoplayer2.source.MergingMediaSource;
-import com.google.android.exoplayer2.source.ProgressiveMediaSource;
-import com.google.android.exoplayer2.source.hls.HlsMediaSource;
-import com.google.android.exoplayer2.ui.PlayerView;
 import com.litetube.tv.api.YouTubeApiService;
 import com.litetube.tv.model.VideoItem;
 import com.litetube.tv.model.VideoStreamInfo;
 import com.litetube.tv.network.NetworkClient;
-import com.litetube.tv.network.YoutubeChunkedDataSource;
 import com.litetube.tv.ui.MoreVideosAdapter;
 import com.litetube.tv.util.PrefsManager;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * In-app fullscreen TV player supporting D-pad remote & mouse controls,
- * 480p / 720p60fps / 1080p60fps quality selection, automatic stream fallbacks,
- * and an expandable "More Videos" suggestion drawer.
+ * Simple, lightweight in-app player using Native Android VideoView (for muxed MP4/HLS)
+ * with automatic fallback to an in-app YouTube WebView Embed player.
  */
 public class PlayerActivity extends AppCompatActivity {
 
     public static final String EXTRA_VIDEO = "extra_video";
 
-    private PlayerView exoPlayerView;
-    private SimpleExoPlayer player;
-    private YoutubeChunkedDataSource.Factory dataSourceFactory;
-
+    private VideoView videoView;
+    private WebView webView;
     private LinearLayout layoutLoading;
     private TextView tvStatus;
     private LinearLayout layoutControls;
@@ -89,13 +80,15 @@ public class PlayerActivity extends AppCompatActivity {
     private VideoItem currentVideo;
     private VideoStreamInfo currentStreamInfo;
     private String selectedQuality;
-    private final List<PlaybackAttempt> attemptQueue = new ArrayList<>();
-    private int attemptIndex = 0;
-    private int streamTier = 0;
-    private long resumePositionMs = 0;
+    private final List<String> nativeUrls = new ArrayList<>();
+    private final List<String> nativeLabels = new ArrayList<>();
+    private int nativeIndex = 0;
+
+    private boolean usingWebView = false;
     private boolean isMuted = false;
     private int preMuteVolume = -1;
     private boolean userSeeking = false;
+    private boolean isPrepared = false;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable hideOverlayRunnable = this::hideControls;
@@ -107,45 +100,15 @@ public class PlayerActivity extends AppCompatActivity {
         }
     };
 
-    private static class PlaybackAttempt {
-        final String label;
-        final String videoUrl;
-        final String audioUrl;
-        final boolean isHls;
-
-        PlaybackAttempt(String label, String videoUrl, String audioUrl, boolean isHls) {
-            this.label = label;
-            this.videoUrl = videoUrl;
-            this.audioUrl = audioUrl;
-            this.isHls = isHls;
-        }
-    }
-
     public static void start(Context context, VideoItem video) {
         Intent intent = new Intent(context, PlayerActivity.class);
         intent.putExtra(EXTRA_VIDEO, video);
         context.startActivity(intent);
     }
 
-    private void traceStep(String step) {
-        getSharedPreferences(LiteTubeApp.PREFS_CRASH, MODE_PRIVATE)
-                .edit()
-                .putString(LiteTubeApp.KEY_LAST_STEP, step)
-                .putBoolean(LiteTubeApp.KEY_PLAYER_EXITED_CLEAN, false)
-                .commit();
-    }
-
-    private void markCleanExit() {
-        getSharedPreferences(LiteTubeApp.PREFS_CRASH, MODE_PRIVATE)
-                .edit()
-                .putBoolean(LiteTubeApp.KEY_PLAYER_EXITED_CLEAN, true)
-                .commit();
-    }
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        traceStep("1. onCreate start");
         setContentView(R.layout.activity_player);
 
         prefs = new PrefsManager(this);
@@ -153,21 +116,10 @@ public class PlayerActivity extends AppCompatActivity {
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         selectedQuality = prefs.getPreferredQuality();
 
-        dataSourceFactory = new YoutubeChunkedDataSource.Factory(
-                NetworkClient.getClient(), NetworkClient.USER_AGENT);
-
-        try {
-            bindViews();
-            initPlayer(PrefsManager.QUALITY_480P.equals(selectedQuality));
-            setupListeners();
-        } catch (Throwable t) {
-            new AlertDialog.Builder(this)
-                    .setTitle("Player Init Error")
-                    .setMessage(android.util.Log.getStackTraceString(t))
-                    .setPositiveButton("Back", (d, w) -> finish())
-                    .show();
-            return;
-        }
+        bindViews();
+        setupVideoView();
+        setupWebView();
+        setupListeners();
 
         VideoItem initial = (VideoItem) getIntent().getSerializableExtra(EXTRA_VIDEO);
         if (initial == null || TextUtils.isEmpty(initial.id)) {
@@ -179,7 +131,8 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void bindViews() {
-        exoPlayerView = findViewById(R.id.exoPlayerView);
+        videoView = findViewById(R.id.nativeVideoView);
+        webView = findViewById(R.id.webPlayerView);
         layoutLoading = findViewById(R.id.layoutPlayerLoading);
         tvStatus = findViewById(R.id.tvPlayerStatus);
         layoutControls = findViewById(R.id.layoutControlsOverlay);
@@ -204,7 +157,6 @@ public class PlayerActivity extends AppCompatActivity {
         rvMore.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
         moreAdapter = new MoreVideosAdapter(video -> {
             layoutMoreDrawer.setVisibility(View.GONE);
-            resumePositionMs = 0;
             loadVideo(video);
         });
         rvMore.setAdapter(moreAdapter);
@@ -213,120 +165,68 @@ public class PlayerActivity extends AppCompatActivity {
         updateQualityButtonText();
     }
 
-    private void releasePlayer() {
-        if (player != null) {
-            exoPlayerView.setPlayer(null);
-            player.release();
-            player = null;
-        }
+    private void setupVideoView() {
+        videoView.setOnPreparedListener(mp -> {
+            isPrepared = true;
+            layoutLoading.setVisibility(View.GONE);
+            mp.start();
+            updatePlayPauseButton();
+            resetAutoHide();
+        });
+
+        videoView.setOnInfoListener((mp, what, extra) -> {
+            if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START) {
+                layoutLoading.setVisibility(View.VISIBLE);
+                tvStatus.setText("Buffering...");
+            } else if (what == MediaPlayer.MEDIA_INFO_BUFFERING_END) {
+                layoutLoading.setVisibility(View.GONE);
+            }
+            return false;
+        });
+
+        videoView.setOnCompletionListener(mp -> {
+            showControls();
+            updatePlayPauseButton();
+        });
+
+        videoView.setOnErrorListener((mp, what, extra) -> {
+            isPrepared = false;
+            tryNextNativeOrWeb();
+            return true;
+        });
     }
 
-    private void initPlayer(boolean preferSoftwareDecoder) {
-        releasePlayer();
-        DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this)
-                .setEnableDecoderFallback(true);
-
-        // On Android 4.x (API < 21), vendor hardware OMX decoders crash natively on YouTube fMP4.
-        // Always prefer Google's built-in software decoder (OMX.google.*).
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
-            renderersFactory.setMediaCodecSelector(new MediaCodecSelector() {
-                @NonNull
-                @Override
-                public List<MediaCodecInfo> getDecoderInfos(
-                        @NonNull String mimeType,
-                        boolean requiresSecureDecoder,
-                        boolean requiresTunnelingDecoder) throws MediaCodecUtil.DecoderQueryException {
-                    List<MediaCodecInfo> all = MediaCodecUtil.getDecoderInfos(
-                            mimeType, requiresSecureDecoder, requiresTunnelingDecoder);
-                    List<MediaCodecInfo> sw = new ArrayList<>();
-                    List<MediaCodecInfo> hw = new ArrayList<>();
-                    for (MediaCodecInfo info : all) {
-                        if (info.name != null && (info.name.startsWith("OMX.google.")
-                                || info.name.startsWith("c2.android."))) {
-                            sw.add(info);
-                        } else {
-                            hw.add(info);
-                        }
-                    }
-                    sw.addAll(hw);
-                    traceStep("5x. codec " + mimeType + " n=" + sw.size()
-                            + (sw.isEmpty() ? "" : " 1st=" + sw.get(0).name));
-                    return sw;
-                }
-            });
+    @SuppressLint("SetJavaScriptEnabled")
+    private void setupWebView() {
+        WebSettings ws = webView.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setLoadWithOverviewMode(true);
+        ws.setUseWideViewPort(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
+            ws.setMediaPlaybackRequiresUserGesture(false);
         }
+        ws.setUserAgentString(
+                "Mozilla/5.0 (Linux; Android 8.0; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0.4430.91 Safari/537.36");
 
-        // Lightweight buffer sizes for Android 4.2 TVs with limited RAM (prevents OOM crashes)
-        DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                .setBufferDurationsMs(5000, 15000, 1500, 3000)
-                .build();
-
-        player = new SimpleExoPlayer.Builder(this, renderersFactory)
-                .setLoadControl(loadControl)
-                .build();
-        exoPlayerView.setPlayer(player);
-        player.addAnalyticsListener(new AnalyticsListener() {
+        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebViewClient(new WebViewClient() {
             @Override
-            public void onLoadStarted(EventTime eventTime, com.google.android.exoplayer2.source.LoadEventInfo loadEventInfo, com.google.android.exoplayer2.source.MediaLoadData mediaLoadData) {
-                traceStep("5l. loadStart " + (loadEventInfo.uri != null ? loadEventInfo.uri.getHost() : ""));
+            public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+                handler.proceed(); // Needed on Android 4.4.4 for modern CAs
             }
 
             @Override
-            public void onVideoInputFormatChanged(EventTime eventTime, com.google.android.exoplayer2.Format format, com.google.android.exoplayer2.decoder.DecoderReuseEvaluation decoderReuseEvaluation) {
-                traceStep("5v. vidFmt " + format.sampleMimeType + " " + format.width + "x" + format.height);
-            }
-
-            @Override
-            public void onAudioInputFormatChanged(EventTime eventTime, com.google.android.exoplayer2.Format format, com.google.android.exoplayer2.decoder.DecoderReuseEvaluation decoderReuseEvaluation) {
-                traceStep("5u. audFmt " + format.sampleMimeType);
-            }
-
-            @Override
-            public void onDecoderInitialized(EventTime eventTime, int trackType, String decoderName, long initializationDurationMs) {
-                traceStep("5a. decoder=" + trackType + ":" + decoderName);
-            }
-
-            @Override
-            public void onLoadError(EventTime eventTime, com.google.android.exoplayer2.source.LoadEventInfo loadEventInfo, com.google.android.exoplayer2.source.MediaLoadData mediaLoadData, java.io.IOException error, boolean wasCanceled) {
-                traceStep("5b. loadErr=" + error.getClass().getSimpleName() + ": " + error.getMessage());
-            }
-        });
-        player.addListener(new Player.EventListener() {
-            @Override
-            public void onPlaybackStateChanged(int state) {
-                traceStep("5. state=" + state);
-                if (state == Player.STATE_BUFFERING) {
-                    layoutLoading.setVisibility(View.VISIBLE);
-                    tvStatus.setText("Buffering...");
-                } else if (state == Player.STATE_READY) {
-                    traceStep("6. STATE_READY");
-                    layoutLoading.setVisibility(View.GONE);
-                    updatePlayPauseButton();
-                } else if (state == Player.STATE_ENDED) {
-                    showControls();
-                    updatePlayPauseButton();
-                }
-            }
-
-            @Override
-            public void onIsPlayingChanged(boolean isPlaying) {
-                updatePlayPauseButton();
-            }
-
-            @Override
-            public void onPlayerError(@NonNull ExoPlaybackException error) {
-                String msg = error.getCause() != null ? error.getCause().getMessage() : error.getMessage();
-                traceStep("ERR: type=" + error.type + " msg=" + msg);
-                tryNextFallbackStream(msg);
+            public void onPageFinished(WebView view, String url) {
+                layoutLoading.setVisibility(View.GONE);
+                // Try auto-clicking play button if paused
+                view.loadUrl("javascript:(function(){var v=document.querySelector('video');if(v&&v.paused){v.play();}})()");
             }
         });
     }
 
     private void setupListeners() {
-        btnBack.setOnClickListener(v -> {
-            markCleanExit();
-            finish();
-        });
+        btnBack.setOnClickListener(v -> finish());
         btnBackward.setOnClickListener(v -> seekRelative(-10_000));
         btnForward.setOnClickListener(v -> seekRelative(10_000));
         btnPlayPause.setOnClickListener(v -> togglePlayPause());
@@ -349,8 +249,8 @@ public class PlayerActivity extends AppCompatActivity {
         seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
-                if (fromUser && player != null && player.getDuration() > 0) {
-                    long target = (player.getDuration() * progress) / 1000L;
+                if (fromUser && !usingWebView && isPrepared && videoView.getDuration() > 0) {
+                    int target = (int) ((videoView.getDuration() * (long) progress) / 1000L);
                     tvCurrentTime.setText(formatTime(target));
                 }
             }
@@ -364,234 +264,164 @@ public class PlayerActivity extends AppCompatActivity {
             @Override
             public void onStopTrackingTouch(SeekBar sb) {
                 userSeeking = false;
-                if (player != null && player.getDuration() > 0) {
-                    long target = (player.getDuration() * sb.getProgress()) / 1000L;
-                    player.seekTo(target);
+                if (!usingWebView && isPrepared && videoView.getDuration() > 0) {
+                    int target = (int) ((videoView.getDuration() * (long) sb.getProgress()) / 1000L);
+                    videoView.seekTo(target);
                 }
                 resetAutoHide();
             }
         });
 
-        exoPlayerView.setOnClickListener(v -> {
-            if (layoutControls.getVisibility() == View.VISIBLE) {
-                hideControls();
-            } else {
-                showControls();
-            }
-        });
+        videoView.setOnClickListener(v -> toggleOverlay());
+    }
+
+    private void toggleOverlay() {
+        if (layoutControls.getVisibility() == View.VISIBLE) {
+            hideControls();
+        } else {
+            showControls();
+        }
     }
 
     private void loadVideo(VideoItem video) {
-        loadVideoWithTier(video, 0);
-    }
-
-    private void loadVideoWithTier(VideoItem video, int tier) {
-        streamTier = tier;
         currentVideo = video;
+        isPrepared = false;
+        usingWebView = false;
         tvTitle.setText(video.title);
         layoutLoading.setVisibility(View.VISIBLE);
-        tvStatus.setText(tier == 0 ? "Fetching streams..." : "Switching stream source...");
+        tvStatus.setText("Loading video...");
         showControls();
 
+        try {
+            videoView.stopPlayback();
+        } catch (Exception ignored) {
+        }
+        webView.loadUrl("about:blank");
+        webView.setVisibility(View.GONE);
+        videoView.setVisibility(View.VISIBLE);
+
         new Thread(() -> {
+            VideoStreamInfo info = null;
             try {
-                traceStep("2. fetching streams tier=" + tier + " for " + video.id);
-                VideoStreamInfo info = apiService.fetchVideoStreams(video.id, tier);
-                traceStep("3. fetched adapt=" + info.adaptiveVideos.size()
-                        + " prog=" + info.progressiveStreams.size()
-                        + " audio=" + (info.bestAudioUrl != null));
-                runOnUiThread(() -> {
-                    currentStreamInfo = info;
-                    String streamUa = !TextUtils.isEmpty(info.userAgent)
-                            ? info.userAgent : NetworkClient.USER_AGENT;
-                    dataSourceFactory.setUserAgent(streamUa);
-                    moreAdapter.setVideos(info.relatedVideos);
-                    buildFallbackQueueAndPlay(info);
-                });
-            } catch (Exception e) {
-                runOnUiThread(() -> {
-                    layoutLoading.setVisibility(View.GONE);
-                    Toast.makeText(PlayerActivity.this,
-                            "Stream error: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                });
+                // Try ANDROID_VR first as it often provides muxed MP4 (itag=18/22)
+                info = apiService.fetchVideoStreams(video.id, 2);
+            } catch (Exception ignored) {
             }
+            if (info == null || (info.progressiveStreams.isEmpty() && TextUtils.isEmpty(info.hlsUrl))) {
+                try {
+                    info = apiService.fetchVideoStreams(video.id, 0);
+                } catch (Exception ignored) {
+                }
+            }
+            final VideoStreamInfo finalInfo = info;
+            runOnUiThread(() -> {
+                currentStreamInfo = finalInfo;
+                if (finalInfo != null && !finalInfo.relatedVideos.isEmpty()) {
+                    moreAdapter.setVideos(finalInfo.relatedVideos);
+                }
+                prepareNativeQueueOrFallback(finalInfo);
+            });
         }).start();
     }
 
-    private void buildFallbackQueueAndPlay(VideoStreamInfo info) {
-        attemptQueue.clear();
-        attemptIndex = 0;
+    private void prepareNativeQueueOrFallback(VideoStreamInfo info) {
+        nativeUrls.clear();
+        nativeLabels.clear();
+        nativeIndex = 0;
 
-        int targetHeight = 480;
-        if (PrefsManager.QUALITY_1080P.equals(selectedQuality) || "1080p60".equals(selectedQuality)) {
-            // Android 4.x OMX.google software decoder crashes on 1080p; use 720p HD on API < 21
-            targetHeight = Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP ? 720 : 1080;
-        } else if (PrefsManager.QUALITY_720P.equals(selectedQuality) || "720p60".equals(selectedQuality)) {
-            targetHeight = 720;
-        }
-
-        // 1. Add matching adaptive H.264 stream + AAC audio first (with alternate audio URLs if 403)
-        if (!TextUtils.isEmpty(info.bestAudioUrl)) {
-            VideoStreamInfo.StreamCandidate bestMatch = findBestAdaptive(info.adaptiveVideos, targetHeight, true);
-            if (bestMatch != null) {
-                attemptQueue.add(new PlaybackAttempt(bestMatch.label, bestMatch.url, info.bestAudioUrl, false));
-                for (String altAudio : info.audioUrls) {
-                    if (!altAudio.equals(info.bestAudioUrl)) {
-                        attemptQueue.add(new PlaybackAttempt(bestMatch.label + " (alt)", bestMatch.url, altAudio, false));
-                    }
-                }
+        if (info != null) {
+            for (VideoStreamInfo.StreamCandidate p : info.progressiveStreams) {
+                nativeUrls.add(p.url);
+                nativeLabels.add(p.label + " MP4");
             }
-            // Also add lower H.264 adaptive fallbacks (skip <360p which often return HTTP 403)
-            for (VideoStreamInfo.StreamCandidate c : info.adaptiveVideos) {
-                if (c.isH264 && c.height >= 360 && c.height <= targetHeight
-                        && (bestMatch == null || !c.url.equals(bestMatch.url))) {
-                    attemptQueue.add(new PlaybackAttempt(c.label, c.url, info.bestAudioUrl, false));
-                }
+            if (!TextUtils.isEmpty(info.hlsUrl)) {
+                nativeUrls.add(info.hlsUrl);
+                nativeLabels.add("HLS Auto");
             }
         }
 
-        // 2. Add muxed progressive MP4 streams (extremely reliable on Android 4.2)
-        for (VideoStreamInfo.StreamCandidate p : info.progressiveStreams) {
-            attemptQueue.add(new PlaybackAttempt(p.label + " MP4", p.url, null, false));
+        if (!nativeUrls.isEmpty()) {
+            playNativeAttempt(0);
+        } else {
+            switchToWebView();
         }
-
-        // 3. Add HLS stream if available
-        if (!TextUtils.isEmpty(info.hlsUrl)) {
-            attemptQueue.add(new PlaybackAttempt("HLS Auto", info.hlsUrl, null, true));
-        }
-
-        // 4. Add remaining non-H264 adaptive streams only on Android 5.0+ (VP9/AV1 crashes on 4.x)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && !TextUtils.isEmpty(info.bestAudioUrl)) {
-            for (VideoStreamInfo.StreamCandidate c : info.adaptiveVideos) {
-                if (!c.isH264) {
-                    attemptQueue.add(new PlaybackAttempt(c.label, c.url, info.bestAudioUrl, false));
-                }
-            }
-        }
-
-        if (attemptQueue.isEmpty()) {
-            layoutLoading.setVisibility(View.GONE);
-            Toast.makeText(this, "No playable streams found for this video.", Toast.LENGTH_LONG).show();
-            return;
-        }
-
-        playAttempt(0);
     }
 
-    private VideoStreamInfo.StreamCandidate findBestAdaptive(
-            List<VideoStreamInfo.StreamCandidate> list, int targetHeight, boolean preferH264) {
-        VideoStreamInfo.StreamCandidate best = null;
-        int bestScore = Integer.MIN_VALUE;
-        for (VideoStreamInfo.StreamCandidate c : list) {
-            int score = 0;
-            if (preferH264 && c.isH264) score += 10000;
-            if (c.height == targetHeight) score += 5000;
-            else if (c.height < targetHeight) score += c.height;
-            else score -= (c.height - targetHeight);
-
-            // Prefer normal default frame rate (<= 30fps) for smooth Android 4.x playback
-            if (c.fps <= 35) score += 1000;
-
-            if (score > bestScore) {
-                bestScore = score;
-                best = c;
-            }
-        }
-        return best;
-    }
-
-    private void playAttempt(int idx) {
-        if (idx >= attemptQueue.size()) {
-            layoutLoading.setVisibility(View.GONE);
-            Toast.makeText(this, "All stream fallbacks failed. Try another video.", Toast.LENGTH_LONG).show();
+    private void playNativeAttempt(int idx) {
+        if (idx >= nativeUrls.size()) {
+            switchToWebView();
             return;
         }
-        attemptIndex = idx;
-        PlaybackAttempt attempt = attemptQueue.get(idx);
-        traceStep("4. playAttempt " + attempt.label + " hasAudio=" + (attempt.audioUrl != null));
-        tvStatus.setText("Playing (" + attempt.label + ")...");
+        nativeIndex = idx;
+        usingWebView = false;
+        isPrepared = false;
+        videoView.setVisibility(View.VISIBLE);
+        webView.setVisibility(View.GONE);
         layoutLoading.setVisibility(View.VISIBLE);
+        tvStatus.setText("Playing (" + nativeLabels.get(idx) + ")...");
 
-        MediaSource source;
-        if (attempt.isHls) {
-            source = new HlsMediaSource.Factory(dataSourceFactory)
-                    .createMediaSource(MediaItem.fromUri(Uri.parse(attempt.videoUrl)));
-        } else if (!TextUtils.isEmpty(attempt.audioUrl)) {
-            MediaSource videoSrc = new ProgressiveMediaSource.Factory(dataSourceFactory)
-                    .createMediaSource(MediaItem.fromUri(Uri.parse(attempt.videoUrl)));
-            MediaSource audioSrc = new ProgressiveMediaSource.Factory(dataSourceFactory)
-                    .createMediaSource(MediaItem.fromUri(Uri.parse(attempt.audioUrl)));
-            source = new MergingMediaSource(videoSrc, audioSrc);
+        Map<String, String> headers = new HashMap<>();
+        String ua = (currentStreamInfo != null && !TextUtils.isEmpty(currentStreamInfo.userAgent))
+                ? currentStreamInfo.userAgent : NetworkClient.USER_AGENT;
+        headers.put("User-Agent", ua);
+        videoView.setVideoURI(Uri.parse(nativeUrls.get(idx)), headers);
+    }
+
+    private void tryNextNativeOrWeb() {
+        int next = nativeIndex + 1;
+        if (next < nativeUrls.size()) {
+            playNativeAttempt(next);
         } else {
-            source = new ProgressiveMediaSource.Factory(dataSourceFactory)
-                    .createMediaSource(MediaItem.fromUri(Uri.parse(attempt.videoUrl)));
-        }
-
-        try {
-            player.setMediaSource(source);
-            player.prepare();
-            if (resumePositionMs > 0) {
-                player.seekTo(resumePositionMs);
-            }
-            player.setPlayWhenReady(true);
-        } catch (Throwable t) {
-            layoutLoading.setVisibility(View.GONE);
-            new AlertDialog.Builder(this)
-                    .setTitle("Play Attempt Error")
-                    .setMessage(android.util.Log.getStackTraceString(t))
-                    .setPositiveButton("Back", (d, w) -> finish())
-                    .show();
+            switchToWebView();
         }
     }
 
-    private void tryNextFallbackStream(String lastErrorMsg) {
-        if (player != null && player.getCurrentPosition() > 0) {
-            resumePositionMs = player.getCurrentPosition();
+    private void switchToWebView() {
+        if (currentVideo == null) return;
+        usingWebView = true;
+        try {
+            videoView.stopPlayback();
+        } catch (Exception ignored) {
         }
-        int next = attemptIndex + 1;
-        if (next < attemptQueue.size()) {
-            playAttempt(next);
-        } else if (streamTier < 2 && currentVideo != null) {
-            // Re-fetch streams from next YouTube client (IOS -> ANDROID_VR) on 403/playback failure
-            loadVideoWithTier(currentVideo, streamTier + 1);
-        } else {
-            layoutLoading.setVisibility(View.GONE);
-            new AlertDialog.Builder(this)
-                    .setTitle("Playback Error")
-                    .setMessage("Could not play video.\n\nDetails: " + (lastErrorMsg != null ? lastErrorMsg : "Unknown error"))
-                    .setPositiveButton("Retry", (d, w) -> {
-                        if (currentVideo != null) loadVideo(currentVideo);
-                    })
-                    .setNegativeButton("Back", (d, w) -> finish())
-                    .show();
-        }
+        videoView.setVisibility(View.GONE);
+        webView.setVisibility(View.VISIBLE);
+        layoutLoading.setVisibility(View.VISIBLE);
+        tvStatus.setText("Loading Web Player...");
+
+        String embedUrl = "https://www.youtube.com/embed/" + currentVideo.id
+                + "?autoplay=1&rel=0&playsinline=1&iv_load_policy=3";
+        webView.loadUrl(embedUrl);
+        resetAutoHide();
     }
 
     private void showQualityDialog() {
-        final String[] labels = {"480p", "720p", "1080p"};
+        final String[] labels = {"480p", "720p", "1080p", "Web Player (Fallback)"};
         final String[] values = {
                 PrefsManager.QUALITY_480P,
                 PrefsManager.QUALITY_720P,
-                PrefsManager.QUALITY_1080P
+                PrefsManager.QUALITY_1080P,
+                "web"
         };
         int checked = 0;
-        for (int i = 0; i < values.length; i++) {
+        for (int i = 0; i < 3; i++) {
             if (selectedQuality != null && selectedQuality.startsWith(values[i])) {
                 checked = i;
                 break;
             }
         }
         new AlertDialog.Builder(this)
-                .setTitle("Select Video Quality")
+                .setTitle("Select Quality / Player")
                 .setSingleChoiceItems(labels, checked, (dialog, which) -> {
-                    selectedQuality = values[which];
-                    prefs.setPreferredQuality(selectedQuality);
-                    updateQualityButtonText();
                     dialog.dismiss();
-                    if (currentStreamInfo != null) {
-                        resumePositionMs = player != null ? player.getCurrentPosition() : 0;
-                        initPlayer(PrefsManager.QUALITY_480P.equals(selectedQuality));
-                        buildFallbackQueueAndPlay(currentStreamInfo);
+                    if ("web".equals(values[which])) {
+                        switchToWebView();
+                    } else {
+                        selectedQuality = values[which];
+                        prefs.setPreferredQuality(selectedQuality);
+                        updateQualityButtonText();
+                        if (currentVideo != null) {
+                            loadVideo(currentVideo);
+                        }
                     }
                 })
                 .setNegativeButton("Cancel", null)
@@ -599,33 +429,44 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void updateQualityButtonText() {
-        if (PrefsManager.QUALITY_1080P.equals(selectedQuality) || "1080p60".equals(selectedQuality)) {
+        if (PrefsManager.QUALITY_1080P.equals(selectedQuality)) {
             btnQuality.setText("Quality: 1080p");
-        } else if (PrefsManager.QUALITY_720P.equals(selectedQuality) || "720p60".equals(selectedQuality)) {
+        } else if (PrefsManager.QUALITY_720P.equals(selectedQuality)) {
             btnQuality.setText("Quality: 720p");
         } else {
             btnQuality.setText("Quality: 480p");
         }
     }
 
-    private void seekRelative(long deltaMs) {
-        if (player == null) return;
-        long pos = Math.max(0, player.getCurrentPosition() + deltaMs);
-        long dur = player.getDuration();
-        if (dur > 0) pos = Math.min(pos, dur);
-        player.seekTo(pos);
+    private void seekRelative(int deltaMs) {
+        if (usingWebView) {
+            int sec = deltaMs / 1000;
+            webView.loadUrl("javascript:(function(){var v=document.querySelector('video');if(v){v.currentTime+=(" + sec + ");}})()");
+        } else if (isPrepared) {
+            int pos = Math.max(0, videoView.getCurrentPosition() + deltaMs);
+            int dur = videoView.getDuration();
+            if (dur > 0) pos = Math.min(pos, dur);
+            videoView.seekTo(pos);
+        }
         resetAutoHide();
     }
 
     private void togglePlayPause() {
-        if (player == null) return;
-        player.setPlayWhenReady(!player.getPlayWhenReady());
-        updatePlayPauseButton();
+        if (usingWebView) {
+            webView.loadUrl("javascript:(function(){var v=document.querySelector('video');if(v){if(v.paused)v.play();else v.pause();}})()");
+        } else if (isPrepared) {
+            if (videoView.isPlaying()) {
+                videoView.pause();
+            } else {
+                videoView.start();
+            }
+            updatePlayPauseButton();
+        }
         resetAutoHide();
     }
 
     private void updatePlayPauseButton() {
-        if (player != null && player.getPlayWhenReady()) {
+        if (!usingWebView && isPrepared && videoView.isPlaying()) {
             btnPlayPause.setText("Pause");
         } else {
             btnPlayPause.setText("Play");
@@ -676,7 +517,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void hideControls() {
         if (layoutMoreDrawer.getVisibility() == View.VISIBLE) {
-            return; // Keep visible while user browses More Videos
+            return;
         }
         layoutControls.setVisibility(View.GONE);
     }
@@ -687,13 +528,17 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void updateProgressUi() {
-        if (player == null || userSeeking) return;
-        long pos = Math.max(0, player.getCurrentPosition());
-        long dur = Math.max(0, player.getDuration());
-        tvCurrentTime.setText(formatTime(pos));
-        tvTotalTime.setText(formatTime(dur));
-        if (dur > 0) {
-            seekBar.setProgress((int) ((pos * 1000L) / dur));
+        if (usingWebView || !isPrepared || userSeeking) return;
+        try {
+            int pos = Math.max(0, videoView.getCurrentPosition());
+            int dur = Math.max(0, videoView.getDuration());
+            tvCurrentTime.setText(formatTime(pos));
+            tvTotalTime.setText(formatTime(dur));
+            if (dur > 0) {
+                seekBar.setProgress((int) ((pos * 1000L) / dur));
+            }
+            updatePlayPauseButton();
+        } catch (Exception ignored) {
         }
     }
 
@@ -730,7 +575,6 @@ public class PlayerActivity extends AppCompatActivity {
                     hideControls();
                     return true;
                 }
-                markCleanExit();
                 finish();
                 return true;
             }
@@ -776,17 +620,20 @@ public class PlayerActivity extends AppCompatActivity {
         super.onPause();
         handler.removeCallbacks(progressRunnable);
         handler.removeCallbacks(hideOverlayRunnable);
-        if (player != null) {
-            player.setPlayWhenReady(false);
+        try {
+            if (videoView.isPlaying()) videoView.pause();
+        } catch (Exception ignored) {
         }
+        webView.onPause();
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        if (player != null) {
-            player.release();
-            player = null;
+        try {
+            videoView.stopPlayback();
+        } catch (Exception ignored) {
         }
+        webView.destroy();
     }
 }
