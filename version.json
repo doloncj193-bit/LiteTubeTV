@@ -1,6 +1,6 @@
 {
-  "versionCode": 18,
-  "versionName": "1.0.17",
-  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.17.apk",
-  "notes": "Use hardware MediaCodec for 720p60/1080p60, OMX.google for 480p, and skip <360p 403 streams."
+  "versionCode": 19,
+  "versionName": "1.0.18",
+  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.18.apk",
+  "notes": "Always use stable OMX.google decoder on Android 4.x and cap max resolution at 720p HD to prevent crashes."
 }

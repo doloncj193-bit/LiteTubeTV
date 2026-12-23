@@ -225,10 +225,9 @@ public class PlayerActivity extends AppCompatActivity {
         DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this)
                 .setEnableDecoderFallback(true);
 
-        // On Android 4.x (API < 21):
-        // - 480p/360p works reliably with Google's software decoder (OMX.google.*)
-        // - 720p60/1080p60 requires the TV's hardware MediaCodec decoder
-        if (preferSoftwareDecoder && Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
+        // On Android 4.x (API < 21), vendor hardware OMX decoders crash natively on YouTube fMP4.
+        // Always prefer Google's built-in software decoder (OMX.google.*).
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
             renderersFactory.setMediaCodecSelector(new MediaCodecSelector() {
                 @NonNull
                 @Override
@@ -288,7 +287,7 @@ public class PlayerActivity extends AppCompatActivity {
 
             @Override
             public void onLoadError(EventTime eventTime, com.google.android.exoplayer2.source.LoadEventInfo loadEventInfo, com.google.android.exoplayer2.source.MediaLoadData mediaLoadData, java.io.IOException error, boolean wasCanceled) {
-                traceStep("5b. loadErr=" + error.getMessage());
+                traceStep("5b. loadErr=" + error.getClass().getSimpleName() + ": " + error.getMessage());
             }
         });
         player.addListener(new Player.EventListener() {
@@ -421,7 +420,8 @@ public class PlayerActivity extends AppCompatActivity {
         int targetHeight = 720;
         int targetFps = 60;
         if (PrefsManager.QUALITY_1080P60.equals(selectedQuality)) {
-            targetHeight = 1080;
+            // Android 4.x OMX.google software decoder crashes on 1080p; cap at 720p HD on API < 21
+            targetHeight = Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP ? 720 : 1080;
             targetFps = 60;
         } else if (PrefsManager.QUALITY_480P.equals(selectedQuality)) {
             targetHeight = 480;
