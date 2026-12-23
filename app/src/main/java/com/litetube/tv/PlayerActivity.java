@@ -28,6 +28,7 @@ import com.google.android.exoplayer2.DefaultRenderersFactory;
 import com.google.android.exoplayer2.ExoPlaybackException;
 import com.google.android.exoplayer2.Player;
 import com.google.android.exoplayer2.SimpleExoPlayer;
+import com.google.android.exoplayer2.analytics.AnalyticsListener;
 import com.google.android.exoplayer2.ext.okhttp.OkHttpDataSourceFactory;
 import com.google.android.exoplayer2.mediacodec.MediaCodecInfo;
 import com.google.android.exoplayer2.mediacodec.MediaCodecSelector;
@@ -252,6 +253,17 @@ public class PlayerActivity extends AppCompatActivity {
                 .setLoadControl(loadControl)
                 .build();
         exoPlayerView.setPlayer(player);
+        player.addAnalyticsListener(new AnalyticsListener() {
+            @Override
+            public void onDecoderInitialized(EventTime eventTime, int trackType, String decoderName, long initializationDurationMs) {
+                traceStep("5a. decoder=" + trackType + ":" + decoderName);
+            }
+
+            @Override
+            public void onLoadError(EventTime eventTime, com.google.android.exoplayer2.source.LoadEventInfo loadEventInfo, com.google.android.exoplayer2.source.MediaLoadData mediaLoadData, java.io.IOException error, boolean wasCanceled) {
+                traceStep("5b. loadErr=" + error.getMessage());
+            }
+        });
         player.addListener(new Player.EventListener() {
             @Override
             public void onPlaybackStateChanged(int state) {
