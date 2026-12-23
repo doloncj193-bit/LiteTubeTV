@@ -91,6 +91,7 @@ public class PlayerActivity extends AppCompatActivity {
     private String selectedQuality;
     private final List<PlaybackAttempt> attemptQueue = new ArrayList<>();
     private int attemptIndex = 0;
+    private int streamTier = 0;
     private long resumePositionMs = 0;
     private boolean isMuted = false;
     private int preMuteVolume = -1;
@@ -381,16 +382,21 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void loadVideo(VideoItem video) {
+        loadVideoWithTier(video, 0);
+    }
+
+    private void loadVideoWithTier(VideoItem video, int tier) {
+        streamTier = tier;
         currentVideo = video;
         tvTitle.setText(video.title);
         layoutLoading.setVisibility(View.VISIBLE);
-        tvStatus.setText("Fetching streams...");
+        tvStatus.setText(tier == 0 ? "Fetching streams..." : "Switching stream source...");
         showControls();
 
         new Thread(() -> {
             try {
-                traceStep("2. fetching streams for " + video.id);
-                VideoStreamInfo info = apiService.fetchVideoStreams(video.id);
+                traceStep("2. fetching streams tier=" + tier + " for " + video.id);
+                VideoStreamInfo info = apiService.fetchVideoStreams(video.id, tier);
                 traceStep("3. fetched adapt=" + info.adaptiveVideos.size()
                         + " prog=" + info.progressiveStreams.size()
                         + " audio=" + (info.bestAudioUrl != null));
@@ -546,6 +552,9 @@ public class PlayerActivity extends AppCompatActivity {
         int next = attemptIndex + 1;
         if (next < attemptQueue.size()) {
             playAttempt(next);
+        } else if (streamTier < 2 && currentVideo != null) {
+            // Re-fetch streams from next YouTube client (IOS -> ANDROID_VR) on 403/playback failure
+            loadVideoWithTier(currentVideo, streamTier + 1);
         } else {
             layoutLoading.setVisibility(View.GONE);
             new AlertDialog.Builder(this)

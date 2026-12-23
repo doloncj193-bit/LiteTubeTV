@@ -69,7 +69,7 @@ public class NetworkClient {
             synchronized (NetworkClient.class) {
                 if (streamingInstance == null) {
                     streamingInstance = getClient().newBuilder()
-                            .addInterceptor(chain -> {
+                            .addNetworkInterceptor(chain -> {
                                 Request req = chain.request();
                                 String host = req.url().host();
                                 if (host != null && host.contains("googlevideo.com")) {

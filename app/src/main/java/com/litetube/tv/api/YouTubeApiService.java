@@ -124,42 +124,52 @@ public class YouTubeApiService {
     }
 
     public VideoStreamInfo fetchVideoStreams(String videoId) throws Exception {
+        return fetchVideoStreams(videoId, 0);
+    }
+
+    public VideoStreamInfo fetchVideoStreams(String videoId, int startTier) throws Exception {
         Exception lastErr = null;
 
         // 1. Primary: Direct YouTube Innertube ANDROID 20.10.38
-        try {
-            VideoStreamInfo info = fetchPlayerViaInnertube(videoId, "ANDROID", "20.10.38", ANDROID_UA);
-            if (hasPlayableStreams(info)) {
-                info.userAgent = ANDROID_UA;
-                attachRelatedVideos(videoId, info);
-                return info;
+        if (startTier <= 0) {
+            try {
+                VideoStreamInfo info = fetchPlayerViaInnertube(videoId, "ANDROID", "20.10.38", ANDROID_UA);
+                if (hasPlayableStreams(info)) {
+                    info.userAgent = ANDROID_UA;
+                    attachRelatedVideos(videoId, info);
+                    return info;
+                }
+            } catch (Exception e) {
+                lastErr = e;
             }
-        } catch (Exception e) {
-            lastErr = e;
         }
 
         // 2. Fallback: Direct YouTube Innertube IOS 20.10.4
-        try {
-            VideoStreamInfo info = fetchPlayerViaInnertube(videoId, "IOS", "20.10.4", IOS_UA);
-            if (hasPlayableStreams(info)) {
-                info.userAgent = IOS_UA;
-                attachRelatedVideos(videoId, info);
-                return info;
+        if (startTier <= 1) {
+            try {
+                VideoStreamInfo info = fetchPlayerViaInnertube(videoId, "IOS", "20.10.4", IOS_UA);
+                if (hasPlayableStreams(info)) {
+                    info.userAgent = IOS_UA;
+                    attachRelatedVideos(videoId, info);
+                    return info;
+                }
+            } catch (Exception e) {
+                lastErr = e;
             }
-        } catch (Exception e) {
-            lastErr = e;
         }
 
         // 3. Fallback: Direct YouTube Innertube ANDROID_VR 1.61.48
-        try {
-            VideoStreamInfo info = fetchPlayerViaInnertube(videoId, "ANDROID_VR", "1.61.48", ANDROID_VR_UA);
-            if (hasPlayableStreams(info)) {
-                info.userAgent = ANDROID_VR_UA;
-                attachRelatedVideos(videoId, info);
-                return info;
+        if (startTier <= 2) {
+            try {
+                VideoStreamInfo info = fetchPlayerViaInnertube(videoId, "ANDROID_VR", "1.61.48", ANDROID_VR_UA);
+                if (hasPlayableStreams(info)) {
+                    info.userAgent = ANDROID_VR_UA;
+                    attachRelatedVideos(videoId, info);
+                    return info;
+                }
+            } catch (Exception e) {
+                lastErr = e;
             }
-        } catch (Exception e) {
-            lastErr = e;
         }
 
         // 3. Fallback: Custom server or public Invidious

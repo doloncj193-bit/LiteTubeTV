@@ -1,6 +1,6 @@
 {
-  "versionCode": 21,
-  "versionName": "1.0.20",
-  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.20.apk",
-  "notes": "Blocked VP9/AV1 streams on Android 4.x (which crashed OMX.google.vp9.decoder) and capped max software decode at 720p."
+  "versionCode": 22,
+  "versionName": "1.0.21",
+  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.21.apk",
+  "notes": "Use NetworkInterceptor for Range-chunking across redirects and auto-switch to IOS/ANDROID_VR on HTTP 403."
 }
