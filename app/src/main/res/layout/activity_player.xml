@@ -272,7 +272,7 @@
                     android:focusable="true"
                     android:paddingLeft="14dp"
                     android:paddingRight="14dp"
-                    android:text="Quality: 720p60"
+                    android:text="Quality: 480p"
                     android:textAllCaps="false"
                     android:textColor="#FFCC00"
                     android:textSize="13sp"

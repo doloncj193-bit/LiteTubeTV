@@ -417,20 +417,16 @@ public class PlayerActivity extends AppCompatActivity {
         attemptQueue.clear();
         attemptIndex = 0;
 
-        int targetHeight = 720;
-        int targetFps = 60;
-        if (PrefsManager.QUALITY_1080P60.equals(selectedQuality)) {
-            // Android 4.x OMX.google software decoder crashes on 1080p; cap at 720p HD on API < 21
-            targetHeight = Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP ? 720 : 1080;
-            targetFps = 60;
-        } else if (PrefsManager.QUALITY_480P.equals(selectedQuality)) {
-            targetHeight = 480;
-            targetFps = 30;
+        int targetHeight = 480;
+        if (PrefsManager.QUALITY_1080P.equals(selectedQuality) || "1080p60".equals(selectedQuality)) {
+            targetHeight = 1080;
+        } else if (PrefsManager.QUALITY_720P.equals(selectedQuality) || "720p60".equals(selectedQuality)) {
+            targetHeight = 720;
         }
 
         // 1. Add matching adaptive H.264 stream + AAC audio first (with alternate audio URLs if 403)
         if (!TextUtils.isEmpty(info.bestAudioUrl)) {
-            VideoStreamInfo.StreamCandidate bestMatch = findBestAdaptive(info.adaptiveVideos, targetHeight, targetFps, true);
+            VideoStreamInfo.StreamCandidate bestMatch = findBestAdaptive(info.adaptiveVideos, targetHeight, true);
             if (bestMatch != null) {
                 attemptQueue.add(new PlaybackAttempt(bestMatch.label, bestMatch.url, info.bestAudioUrl, false));
                 for (String altAudio : info.audioUrls) {
@@ -477,7 +473,7 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private VideoStreamInfo.StreamCandidate findBestAdaptive(
-            List<VideoStreamInfo.StreamCandidate> list, int targetHeight, int targetFps, boolean preferH264) {
+            List<VideoStreamInfo.StreamCandidate> list, int targetHeight, boolean preferH264) {
         VideoStreamInfo.StreamCandidate best = null;
         int bestScore = Integer.MIN_VALUE;
         for (VideoStreamInfo.StreamCandidate c : list) {
@@ -487,8 +483,8 @@ public class PlayerActivity extends AppCompatActivity {
             else if (c.height < targetHeight) score += c.height;
             else score -= (c.height - targetHeight);
 
-            if (targetFps >= 60 && c.fps >= 50) score += 1000;
-            else if (targetFps < 60 && c.fps <= 30) score += 500;
+            // Prefer normal default frame rate (<= 30fps) for smooth Android 4.x playback
+            if (c.fps <= 35) score += 1000;
 
             if (score > bestScore) {
                 bestScore = score;
@@ -563,15 +559,15 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void showQualityDialog() {
-        final String[] labels = {"480p", "720p60fps", "1080p60fps"};
+        final String[] labels = {"480p", "720p", "1080p"};
         final String[] values = {
                 PrefsManager.QUALITY_480P,
-                PrefsManager.QUALITY_720P60,
-                PrefsManager.QUALITY_1080P60
+                PrefsManager.QUALITY_720P,
+                PrefsManager.QUALITY_1080P
         };
-        int checked = 1;
+        int checked = 0;
         for (int i = 0; i < values.length; i++) {
-            if (values[i].equals(selectedQuality)) {
+            if (selectedQuality != null && selectedQuality.startsWith(values[i])) {
                 checked = i;
                 break;
             }
@@ -594,12 +590,12 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void updateQualityButtonText() {
-        if (PrefsManager.QUALITY_1080P60.equals(selectedQuality)) {
-            btnQuality.setText("Quality: 1080p60");
-        } else if (PrefsManager.QUALITY_480P.equals(selectedQuality)) {
-            btnQuality.setText("Quality: 480p");
+        if (PrefsManager.QUALITY_1080P.equals(selectedQuality) || "1080p60".equals(selectedQuality)) {
+            btnQuality.setText("Quality: 1080p");
+        } else if (PrefsManager.QUALITY_720P.equals(selectedQuality) || "720p60".equals(selectedQuality)) {
+            btnQuality.setText("Quality: 720p");
         } else {
-            btnQuality.setText("Quality: 720p60");
+            btnQuality.setText("Quality: 480p");
         }
     }
 

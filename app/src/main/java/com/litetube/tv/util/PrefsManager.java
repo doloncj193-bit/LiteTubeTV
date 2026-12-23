@@ -13,8 +13,8 @@ public class PrefsManager {
     private static final String KEY_CUSTOM_INSTANCE = "custom_instance_url";
     private static final String KEY_UPDATE_URL = "update_manifest_url";
 
-    public static final String QUALITY_1080P60 = "1080p60";
-    public static final String QUALITY_720P60 = "720p60";
+    public static final String QUALITY_1080P = "1080p";
+    public static final String QUALITY_720P = "720p";
     public static final String QUALITY_480P = "480p";
 
     private static final String DEFAULT_UPDATE_URL =
