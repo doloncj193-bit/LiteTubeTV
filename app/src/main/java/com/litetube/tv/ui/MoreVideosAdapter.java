@@ -51,7 +51,7 @@ public class MoreVideosAdapter extends RecyclerView.Adapter<MoreVideosAdapter.VH
         holder.tvTitle.setText(item.title);
         Glide.with(holder.ivThumb.getContext())
                 .load(item.thumbnailUrl)
-                .centerCrop()
+                .fitCenter()
                 .into(holder.ivThumb);
 
         holder.itemView.setOnClickListener(v -> {

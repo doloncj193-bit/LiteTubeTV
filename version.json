@@ -1,6 +1,6 @@
 {
-  "versionCode": 13,
-  "versionName": "1.0.12",
-  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.12.apk",
-  "notes": "Fixed YouTube HTTP 403 playback error by adding 1MB Range-chunking OkHttp interceptor."
+  "versionCode": 14,
+  "versionName": "1.0.13",
+  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.13.apk",
+  "notes": "Updated video thumbnails to true 16:9 aspect ratio without cropping."
 }

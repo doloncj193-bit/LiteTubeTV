@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="180dp"
-    android:layout_height="140dp"
+    android:layout_height="wrap_content"
     android:layout_marginEnd="8dp"
     android:layout_marginRight="8dp"
     android:background="@drawable/tv_focus_selector"
@@ -10,13 +10,13 @@
     android:orientation="vertical"
     android:padding="5dp">
 
-    <ImageView
+    <com.litetube.tv.ui.AspectRatioImageView
         android:id="@+id/ivMoreThumb"
         android:layout_width="match_parent"
-        android:layout_height="88dp"
+        android:layout_height="wrap_content"
         android:background="#111111"
         android:contentDescription="@string/app_name"
-        android:scaleType="centerCrop" />
+        android:scaleType="fitCenter" />
 
     <TextView
         android:id="@+id/tvMoreTitle"

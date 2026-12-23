@@ -354,7 +354,7 @@ public class YouTubeApiService {
         if (TextUtils.isEmpty(views)) views = extractText(r.optJSONObject("viewCountText"));
 
         String published = extractText(r.optJSONObject("publishedTimeText"));
-        String thumb = "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
+        String thumb = "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg";
 
         return new VideoItem(id, title, author, thumb, durationSec, views, published);
     }
@@ -409,7 +409,7 @@ public class YouTubeApiService {
                     id,
                     o.optString("title", "Untitled"),
                     o.optString("author", ""),
-                    "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg",
+                    "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg",
                     o.optLong("lengthSeconds", 0),
                     o.optString("viewCountText", ""),
                     o.optString("publishedText", "")

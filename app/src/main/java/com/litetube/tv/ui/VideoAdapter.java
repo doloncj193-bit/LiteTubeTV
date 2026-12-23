@@ -66,7 +66,7 @@ public class VideoAdapter extends RecyclerView.Adapter<VideoAdapter.VH> {
         Glide.with(holder.ivThumbnail.getContext())
                 .load(item.thumbnailUrl)
                 .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
-                .centerCrop()
+                .fitCenter()
                 .into(holder.ivThumbnail);
 
         holder.itemView.setOnClickListener(v -> {
