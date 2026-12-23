@@ -157,7 +157,7 @@ public class PlayerActivity extends AppCompatActivity {
 
         try {
             bindViews();
-            initPlayer();
+            initPlayer(PrefsManager.QUALITY_480P.equals(selectedQuality));
             setupListeners();
         } catch (Throwable t) {
             new AlertDialog.Builder(this)
@@ -212,13 +212,23 @@ public class PlayerActivity extends AppCompatActivity {
         updateQualityButtonText();
     }
 
-    private void initPlayer() {
+    private void releasePlayer() {
+        if (player != null) {
+            exoPlayerView.setPlayer(null);
+            player.release();
+            player = null;
+        }
+    }
+
+    private void initPlayer(boolean preferSoftwareDecoder) {
+        releasePlayer();
         DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this)
                 .setEnableDecoderFallback(true);
 
-        // On Android 4.x (API < 21), vendor hardware OMX decoders crash natively on YouTube fMP4.
-        // Prefer Google's built-in software decoder (OMX.google.*).
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
+        // On Android 4.x (API < 21):
+        // - 480p/360p works reliably with Google's software decoder (OMX.google.*)
+        // - 720p60/1080p60 requires the TV's hardware MediaCodec decoder
+        if (preferSoftwareDecoder && Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
             renderersFactory.setMediaCodecSelector(new MediaCodecSelector() {
                 @NonNull
                 @Override
@@ -429,9 +439,10 @@ public class PlayerActivity extends AppCompatActivity {
                     }
                 }
             }
-            // Also add lower H.264 adaptive fallbacks
+            // Also add lower H.264 adaptive fallbacks (skip <360p which often return HTTP 403)
             for (VideoStreamInfo.StreamCandidate c : info.adaptiveVideos) {
-                if (c.isH264 && (bestMatch == null || !c.url.equals(bestMatch.url)) && c.height <= 1080) {
+                if (c.isH264 && c.height >= 360 && c.height <= targetHeight
+                        && (bestMatch == null || !c.url.equals(bestMatch.url))) {
                     attemptQueue.add(new PlaybackAttempt(c.label, c.url, info.bestAudioUrl, false));
                 }
             }
@@ -574,6 +585,7 @@ public class PlayerActivity extends AppCompatActivity {
                     dialog.dismiss();
                     if (currentStreamInfo != null) {
                         resumePositionMs = player != null ? player.getCurrentPosition() : 0;
+                        initPlayer(PrefsManager.QUALITY_480P.equals(selectedQuality));
                         buildFallbackQueueAndPlay(currentStreamInfo);
                     }
                 })

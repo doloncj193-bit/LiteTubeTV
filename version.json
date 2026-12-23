@@ -1,6 +1,6 @@
 {
-  "versionCode": 17,
-  "versionName": "1.0.16",
-  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.16.apk",
-  "notes": "Prioritized itag=140 AAC audio and added alternate audio fallback to eliminate HTTP 403."
+  "versionCode": 18,
+  "versionName": "1.0.17",
+  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.17.apk",
+  "notes": "Use hardware MediaCodec for 720p60/1080p60, OMX.google for 480p, and skip <360p 403 streams."
 }
