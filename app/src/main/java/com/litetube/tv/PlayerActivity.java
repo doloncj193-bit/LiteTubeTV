@@ -239,6 +239,8 @@ public class PlayerActivity extends AppCompatActivity {
                         }
                     }
                     sw.addAll(hw);
+                    traceStep("5x. codec " + mimeType + " n=" + sw.size()
+                            + (sw.isEmpty() ? "" : " 1st=" + sw.get(0).name));
                     return sw;
                 }
             });
@@ -254,6 +256,21 @@ public class PlayerActivity extends AppCompatActivity {
                 .build();
         exoPlayerView.setPlayer(player);
         player.addAnalyticsListener(new AnalyticsListener() {
+            @Override
+            public void onLoadStarted(EventTime eventTime, com.google.android.exoplayer2.source.LoadEventInfo loadEventInfo, com.google.android.exoplayer2.source.MediaLoadData mediaLoadData) {
+                traceStep("5l. loadStart " + (loadEventInfo.uri != null ? loadEventInfo.uri.getHost() : ""));
+            }
+
+            @Override
+            public void onVideoInputFormatChanged(EventTime eventTime, com.google.android.exoplayer2.Format format, com.google.android.exoplayer2.decoder.DecoderReuseEvaluation decoderReuseEvaluation) {
+                traceStep("5v. vidFmt " + format.sampleMimeType + " " + format.width + "x" + format.height);
+            }
+
+            @Override
+            public void onAudioInputFormatChanged(EventTime eventTime, com.google.android.exoplayer2.Format format, com.google.android.exoplayer2.decoder.DecoderReuseEvaluation decoderReuseEvaluation) {
+                traceStep("5u. audFmt " + format.sampleMimeType);
+            }
+
             @Override
             public void onDecoderInitialized(EventTime eventTime, int trackType, String decoderName, long initializationDurationMs) {
                 traceStep("5a. decoder=" + trackType + ":" + decoderName);
