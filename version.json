@@ -1,6 +1,6 @@
 {
-  "versionCode": 22,
-  "versionName": "1.0.21",
-  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.21.apk",
-  "notes": "Use NetworkInterceptor for Range-chunking across redirects and auto-switch to IOS/ANDROID_VR on HTTP 403."
+  "versionCode": 23,
+  "versionName": "1.0.22",
+  "apkUrl": "https://cdn.jsdelivr.net/gh/doloncj193-bit/LiteTubeTV@main/releases/LiteTubeTV-v1.0.22.apk",
+  "notes": "Replaced OkHttpDataSource interceptor with seamless YoutubeChunkedDataSource so full videos play without stalling or buffering."
 }

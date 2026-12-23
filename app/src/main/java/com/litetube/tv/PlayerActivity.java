@@ -29,7 +29,6 @@ import com.google.android.exoplayer2.ExoPlaybackException;
 import com.google.android.exoplayer2.Player;
 import com.google.android.exoplayer2.SimpleExoPlayer;
 import com.google.android.exoplayer2.analytics.AnalyticsListener;
-import com.google.android.exoplayer2.ext.okhttp.OkHttpDataSourceFactory;
 import com.google.android.exoplayer2.mediacodec.MediaCodecInfo;
 import com.google.android.exoplayer2.mediacodec.MediaCodecSelector;
 import com.google.android.exoplayer2.mediacodec.MediaCodecUtil;
@@ -42,6 +41,7 @@ import com.litetube.tv.api.YouTubeApiService;
 import com.litetube.tv.model.VideoItem;
 import com.litetube.tv.model.VideoStreamInfo;
 import com.litetube.tv.network.NetworkClient;
+import com.litetube.tv.network.YoutubeChunkedDataSource;
 import com.litetube.tv.ui.MoreVideosAdapter;
 import com.litetube.tv.util.PrefsManager;
 import java.util.ArrayList;
@@ -58,7 +58,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     private PlayerView exoPlayerView;
     private SimpleExoPlayer player;
-    private OkHttpDataSourceFactory dataSourceFactory;
+    private YoutubeChunkedDataSource.Factory dataSourceFactory;
 
     private LinearLayout layoutLoading;
     private TextView tvStatus;
@@ -153,8 +153,8 @@ public class PlayerActivity extends AppCompatActivity {
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         selectedQuality = prefs.getPreferredQuality();
 
-        dataSourceFactory = new OkHttpDataSourceFactory(
-                NetworkClient.getStreamingClient(), NetworkClient.USER_AGENT);
+        dataSourceFactory = new YoutubeChunkedDataSource.Factory(
+                NetworkClient.getClient(), NetworkClient.USER_AGENT);
 
         try {
             bindViews();
@@ -404,8 +404,7 @@ public class PlayerActivity extends AppCompatActivity {
                     currentStreamInfo = info;
                     String streamUa = !TextUtils.isEmpty(info.userAgent)
                             ? info.userAgent : NetworkClient.USER_AGENT;
-                    dataSourceFactory = new OkHttpDataSourceFactory(
-                            NetworkClient.getStreamingClient(), streamUa);
+                    dataSourceFactory.setUserAgent(streamUa);
                     moreAdapter.setVideos(info.relatedVideos);
                     buildFallbackQueueAndPlay(info);
                 });
